@@ -110,6 +110,7 @@ RUNTIME_OVERRIDE_KEYS=(
   PARALLEL_BUILDS
   LOCAL_CLEANUP_OLD
   LOCAL_CLEANUP_KEEP
+  BUILD_BRANCH
 )
 declare -A RUNTIME_OVERRIDES=()
 for _k in "${RUNTIME_OVERRIDE_KEYS[@]}"; do
@@ -176,6 +177,28 @@ require_cmd() {
     echo "Required command not found: $c" >&2
     exit 1
   }
+}
+
+BUILD_BRANCH="${BUILD_BRANCH:-}"
+if [[ -n "$BUILD_BRANCH" ]] && { [[ ! "$BUILD_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$BUILD_BRANCH" == -* ]]; }; then
+  echo "BUILD_BRANCH '${BUILD_BRANCH}' is not a valid branch name." >&2
+  exit 1
+fi
+
+# With BUILD_BRANCH set, every host checks that branch out before its first
+# `git pull --ff-only`; otherwise each clone builds whatever branch it is on.
+with_build_branch() {
+  local cmd="$1" needle="git pull --ff-only"
+  if [[ -z "$BUILD_BRANCH" ]]; then
+    printf '%s' "$cmd"
+    return 0
+  fi
+  if [[ "$cmd" != *"$needle"* ]]; then
+    echo "BUILD_BRANCH=${BUILD_BRANCH} needs '${needle}' in the git pull command: ${cmd}" >&2
+    return 1
+  fi
+  printf '%s%s%s' "${cmd%%"$needle"*}" \
+    "git fetch origin && git checkout ${BUILD_BRANCH} && ${needle}" "${cmd#*"$needle"}"
 }
 
 require_cmd ssh
@@ -371,6 +394,7 @@ generate_update_metadata() {
 
 echo "Release version: $VERSION"
 echo "Release tag: $RELEASE_TAG"
+echo "Build branch: ${BUILD_BRANCH:-<unchanged on each host>}"
 echo "Staging dir: $STAGING_DIR"
 echo "Release builds dir: $RELEASE_BUILDS_DIR"
 
@@ -412,6 +436,7 @@ run_linux_build() {
 
   # houston-common is a git submodule pinned to a commit; check out main so it pulls latest.
   LINUX_GIT_PULL_CMD="${LINUX_GIT_PULL_CMD:-git pull --ff-only && git submodule update --init --recursive && git -C houston-common checkout main && git -C houston-common pull --ff-only}"
+  LINUX_GIT_PULL_CMD="$(with_build_branch "$LINUX_GIT_PULL_CMD")"
   bash -lc "$LINUX_GIT_PULL_CMD"
   conditional_yarn_install
   LINUX_BUILD_CMD="${LINUX_BUILD_CMD:-yarn build:linux}"
@@ -475,6 +500,7 @@ run_windows_flow() {
 
   WIN_BUILD_MODE="${WIN_BUILD_MODE:-git}" # git | rsync | samba
   WIN_BUILD_GIT_PULL_CMD="${WIN_BUILD_GIT_PULL_CMD:-cd ${WIN_BUILD_REMOTE_DIR} && git pull --ff-only && git submodule update --init --recursive && git -C houston-common checkout main && git -C houston-common pull --ff-only}"
+  WIN_BUILD_GIT_PULL_CMD="$(with_build_branch "$WIN_BUILD_GIT_PULL_CMD")"
   WIN_BUILD_CMD="${WIN_BUILD_CMD:-cd ${WIN_BUILD_REMOTE_DIR} && yarn install && yarn build:win}"
   WIN_BUILD_EXE_GLOB="${WIN_BUILD_EXE_GLOB:-${WIN_BUILD_REMOTE_DIR}/dist/*-win-*.exe}"
   WIN_BUILD_DIST_DIR_WIN="${WIN_BUILD_DIST_DIR_WIN:-${WIN_BUILD_DIST_DIR:-${WIN_BUILD_REMOTE_DIR}\\dist}}"
@@ -707,6 +733,7 @@ run_mac_build() {
   MAC_RELEASE_ENV_LOCAL="${MAC_RELEASE_ENV_LOCAL:-}"
   MAC_RELEASE_ENV_REMOTE="${MAC_RELEASE_ENV_REMOTE:-${MAC_ARM_REPO_DIR}/scripts/.env.release}"
   MAC_ARM_GIT_PULL_CMD="${MAC_ARM_GIT_PULL_CMD:-cd '${MAC_ARM_REPO_DIR}' && git pull --ff-only && git submodule update --init --recursive && git -C houston-common checkout main && git -C houston-common pull --ff-only}"
+  MAC_ARM_GIT_PULL_CMD="$(with_build_branch "$MAC_ARM_GIT_PULL_CMD")"
   MAC_FETCH_HOST="${MAC_FETCH_HOST:-$MAC_ARM_HOST}"
   MAC_FETCH_PORT="${MAC_FETCH_PORT:-$MAC_ARM_PORT}"
   MAC_FETCH_USER="${MAC_FETCH_USER:-$MAC_ARM_USER}"

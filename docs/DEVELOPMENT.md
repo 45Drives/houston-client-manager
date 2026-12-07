@@ -175,7 +175,7 @@ Drives the whole multi-platform release. Fill in values for the pieces you actua
 
 | Group | Keys | Purpose |
 |---|---|---|
-| General | `RELEASE_TAG`, `RELEASE_STAGING_DIR`, `RELEASE_BUILDS_DIR`, `RELEASE_ONLY` | Tag format (`v__VERSION__`) and where artifacts are collected. Version is always read from `package.json`. |
+| General | `RELEASE_TAG`, `RELEASE_STAGING_DIR`, `RELEASE_BUILDS_DIR`, `RELEASE_ONLY`, `BUILD_BRANCH` | Tag format (`v__VERSION__`) and where artifacts are collected. Version is always read from `package.json`. `BUILD_BRANCH` makes every build host check out that branch before its `git pull --ff-only`; empty leaves each clone on its current branch. |
 | Linux | `RUN_LINUX_BUILD`, `LINUX_BUILD_CMD`, `LINUX_GIT_PULL_CMD`, `LINUX_CLEAN_OUTPUTS` | Local build on the control machine. |
 | Windows | `RUN_WINDOWS_BUILD`, `WIN_PHASE`, `WIN_BUILD_HOST`, `WIN_BUILD_USER`, `WIN_BUILD_PASSWORD`, `WIN_BUILD_MODE`, `WIN_BUILD_REMOTE_DIR`, `WIN_SAMBA_*` | Remote Windows build over SSH; artifacts move through a Samba share for manual GUI code signing. `WIN_PHASE=stage` builds and uploads unsigned, `finalize` fetches the signed `.exe` back. |
 | macOS | `RUN_MAC_BUILD`, `MAC_ARM_HOST`, `MAC_ARM_USER`, `MAC_ARM_PORT`, `MAC_ARM_REPO_DIR`, `MAC_RELEASE_ENV_LOCAL`, `MAC_RELEASE_ENV_REMOTE` | ARM Mac builds, then hands off to the Intel signer. |
