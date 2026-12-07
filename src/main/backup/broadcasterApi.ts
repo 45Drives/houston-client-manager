@@ -6,6 +6,7 @@ import { BackUpTask } from '@45drives/houston-common-lib';
 import { app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getAppVersion } from '../updates';
 
 const BROADCASTER_PORT = 9095;
 const LOGIN_TIMEOUT_MS = 8000;
@@ -25,16 +26,34 @@ function baseUrl(host: string): string {
   return `http://${host}:${BROADCASTER_PORT}`;
 }
 
-/** Authenticate with the broadcaster and return a JWT */
-export async function getToken(
+/**
+ * Lets the broadcaster apply its Storage Wizard minimum version. Generated backup-event
+ * scripts deliberately omit it: they outlive app updates, and headerless callers are always accepted.
+ */
+export function storageWizardVersionHeaders(): Record<string, string> {
+  return { 'X-Storage-Wizard-Version': getAppVersion() };
+}
+
+/** The server's message when it requires a newer Storage Wizard, else null. */
+export function updateRequiredMessage(status: number, body: any): string | null {
+  if (status !== 426 || body?.error !== 'client_update_required') return null;
+  return typeof body.message === 'string' && body.message
+    ? body.message
+    : 'This server needs a newer Storage Wizard. Update Storage Wizard, then try again.';
+}
+
+export type TokenResult = { token: string | null; updateRequired?: string };
+
+/** Authenticate with the broadcaster; reports when the server requires a newer Storage Wizard. */
+export async function requestToken(
   host: string, username: string, password: string, intent: 'backup' | 'staff' = 'backup',
-): Promise<string | null> {
+): Promise<TokenResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LOGIN_TIMEOUT_MS);
   try {
     const res = await fetch(`${baseUrl(host)}/api/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...storageWizardVersionHeaders() },
       // Binds this install's ID into the token so the server can scope our
       // backup configs to us rather than trusting the request body.
       // The intent is only a request hint; server-side authentication is authoritative.
@@ -44,21 +63,33 @@ export async function getToken(
       signal: controller.signal,
     });
     if (!res.ok) {
+      const updateRequired = updateRequiredMessage(res.status, await res.json().catch(() => null));
+      if (updateRequired) {
+        console.warn(`[broadcasterApi] Server requires a newer Storage Wizard: ${updateRequired}`);
+        return { token: null, updateRequired };
+      }
       console.warn(`[broadcasterApi] Authentication rejected (HTTP ${res.status})`);
-      return null;
+      return { token: null };
     }
     const data = await res.json();
     if (typeof data?.token !== 'string' || !data.token) {
       console.warn('[broadcasterApi] Authentication response contained no token');
-      return null;
+      return { token: null };
     }
-    return data.token;
+    return { token: data.token };
   } catch {
     console.warn('[broadcasterApi] Authentication request failed');
-    return null;
+    return { token: null };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Authenticate with the broadcaster and return a JWT */
+export async function getToken(
+  host: string, username: string, password: string, intent: 'backup' | 'staff' = 'backup',
+): Promise<string | null> {
+  return (await requestToken(host, username, password, intent)).token;
 }
 
 /** POST or update a backup config on the server (best-effort, never throws) */

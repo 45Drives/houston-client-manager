@@ -34,6 +34,7 @@ if (process.env.ELECTRON_USER_DATA_DIR) {
 
 import { createLogger, format } from 'winston';
 import { initAutoUpdates } from './updates';
+import { storageWizardVersionHeaders, updateRequiredMessage } from './backup/broadcasterApi';
 
 // ---------------------------------------------------------------------------
 // Log scrubbing — prevent passwords/secrets from leaking into log files
@@ -613,13 +614,14 @@ function createWindow() {
       // Login to get JWT
       const loginRes = await fetch(`http://${safeHost}:9095/api/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...storageWizardVersionHeaders() },
         body: JSON.stringify({ username, password, clientId: installId, loginIntent: 'staff' }),
         signal: AbortSignal.timeout(10000),
       });
       if (!loginRes.ok) {
         const body = await loginRes.json().catch(() => ({}));
-        return { success: false, error: body?.error || `Login failed (HTTP ${loginRes.status})` };
+        const updateRequired = updateRequiredMessage(loginRes.status, body);
+        return { success: false, error: updateRequired || body?.error || `Login failed (HTTP ${loginRes.status})` };
       }
       const { token } = await loginRes.json();
 

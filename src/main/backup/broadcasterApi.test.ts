@@ -9,7 +9,7 @@ vi.mock('electron', () => ({ app: { getPath: () => '/unused' } }));
 vi.mock('@45drives/houston-common-lib', () => ({}));
 import {
   bashEventSnippet, bashEventSnippetMac, batchEventSnippet,
-  getToken, removeBackupConfig, reportAuditEvent,
+  getToken, removeBackupConfig, reportAuditEvent, requestToken,
 } from './broadcasterApi';
 
 const directories: string[] = [];
@@ -49,6 +49,34 @@ describe('broadcaster login intent', () => {
     const logins = fetch.mock.calls.filter(([url]) => url.endsWith('/api/login'));
     expect(JSON.parse(logins[0][1].body).loginIntent).toBe('staff');
     expect(JSON.parse(logins[1][1].body)).not.toHaveProperty('loginIntent');
+  });
+});
+
+describe('Storage Wizard version handshake', () => {
+  it('identifies its version on interactive logins', async () => {
+    const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ token: 'fixture-token' })));
+    vi.stubGlobal('fetch', fetch);
+
+    await getToken('192.0.2.1', 'alice', 'test-password');
+    const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../package.json'), 'utf8'));
+    expect(fetch.mock.calls[0][1].headers['X-Storage-Wizard-Version']).toBe(version);
+  });
+
+  it('reports the server message when the server needs a newer Storage Wizard', async () => {
+    const message = 'This server needs Storage Wizard 9.0.0 or newer. Update Storage Wizard, then sign in again.';
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(
+      JSON.stringify({ error: 'client_update_required', app: 'storage-wizard', message }), { status: 426 })));
+
+    await expect(requestToken('192.0.2.1', 'alice', 'test-password', 'staff'))
+      .resolves.toEqual({ token: null, updateRequired: message });
+    await expect(getToken('192.0.2.1', 'alice', 'test-password')).resolves.toBeNull();
+  });
+
+  it('keeps ordinary sign-in failures distinct from update-required', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify({ error: 'Invalid credentials' }), { status: 401 })));
+
+    await expect(requestToken('192.0.2.1', 'alice', 'wrong')).resolves.toEqual({ token: null });
   });
 });
 

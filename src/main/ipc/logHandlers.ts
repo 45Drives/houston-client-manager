@@ -1,7 +1,7 @@
 import { app, ipcMain } from 'electron';
 import path from 'path';
 import fs from 'fs';
-import { getToken } from '../backup/broadcasterApi';
+import { requestToken } from '../backup/broadcasterApi';
 
 const LOG_FILE_PREFIX = '45drives-storage-wizard-';
 
@@ -476,14 +476,15 @@ export function registerLogHandlers(
       try {
         // Server logs need an administrator login on current broadcasters; older ones answer without one.
         if (opts?.username && opts?.password) {
-          const token = await getToken(ip, opts.username, opts.password, 'staff');
-          if (!token) {
+          const login = await requestToken(ip, opts.username, opts.password, 'staff');
+          if (!login.token) {
+            if (login.updateRequired) return { ok: false, entries: [], files: [], error: login.updateRequired };
             return {
               ok: false, needsLogin: true, entries: [], files: [],
               error: 'Sign-in failed. Check the username and password of an administrator account on the server.',
             };
           }
-          serverLogTokens.set(ip, token);
+          serverLogTokens.set(ip, login.token);
         }
         const token = serverLogTokens.get(ip);
 
