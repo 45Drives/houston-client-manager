@@ -53,7 +53,8 @@ describe('broadcaster login intent', () => {
 });
 
 describe('scoped backup-event scripts', () => {
-  it.each(['linux', 'mac'])('binds %s reporting to the install and safely encodes credentials/events', platform => {
+  // Runs the generated POSIX scripts with bash and shebang fake binaries, which Windows hosts lack.
+  it.skipIf(process.platform === 'win32').each(['linux', 'mac'])('binds %s reporting to the install and safely encodes credentials/events', platform => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-reporting-'));
     directories.push(directory);
     fs.writeFileSync(path.join(directory, 'curl'), `#!/usr/bin/env node
