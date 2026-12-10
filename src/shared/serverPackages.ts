@@ -22,9 +22,9 @@ export interface HoustonPackage {
 export const HOUSTON_PACKAGES: readonly HoustonPackage[] = [
   { name: 'houston-broadcaster', label: 'Houston Broadcaster', minVersion: '2.6.3-4' },
   { name: 'cockpit-super-simple-setup', label: 'Super Simple Setup', minVersion: '1.3.6' },
-  { name: 'cockpit-scheduler', label: 'Task Scheduler', minVersion: '1.10.0-4' },
+  { name: 'cockpit-scheduler', label: 'Task Scheduler', minVersion: '1.10.0-5' },
   { name: 'wireshield', label: 'WireShield', minVersion: '0.1.14' },
-  { name: 'cockpit-zfs', label: 'ZFS Management', minVersion: '1.4.0-3' },
+  { name: 'cockpit-zfs', label: 'ZFS Management', minVersion: '1.4.0-4' },
 ];
 
 export const HOUSTON_PACKAGE_NAMES: readonly string[] = HOUSTON_PACKAGES.map((p) => p.name);
