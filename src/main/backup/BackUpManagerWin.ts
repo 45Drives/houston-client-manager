@@ -153,7 +153,7 @@ export class BackUpManagerWin implements BackUpManager {
         ($_.Principal.UserId -eq $me -or $_.Principal.UserId -eq $meShort -or
          $_.Principal.UserId -eq $meSid -or $_.Principal.UserId -eq '${DESKTOP_USER}')
       } |
-      Select-Object TaskName, Triggers, Actions, State, Principal |
+      Select-Object TaskName, Triggers, Actions, State, @{Name='WindowsLogonType'; Expression={[string]$_.Principal.LogonType}} |
       ConvertTo-Json -Depth 10
   `;
 
@@ -200,7 +200,7 @@ export class BackUpManagerWin implements BackUpManager {
             }
 
             const backUpTask: WindowsBackupTask = {
-              windowsPasswordRequired: /^(1|Password)$/i.test(String(task.Principal?.LogonType)),
+              windowsPasswordRequired: /^(1|Password)$/i.test(task.WindowsLogonType),
               uuid: actionDetails.uuid!,
               description: actionDetails.description!,
               name: actionDetails.name as string || undefined,
@@ -1077,9 +1077,9 @@ $taskTrigger = New-ScheduledTaskTrigger -At $startTime -Daily -DaysInterval 7
     }
   }
 
-  async updateSchedule(task: WindowsBackupTask, username: string, _password: string, windowsPassword?: string): Promise<void> {
+  async updateSchedule(task: WindowsBackupTask, username: string, _password: string, windowsPassword?: string, scheduleChanged = true): Promise<void> {
     if (!isSafeUuid(task.uuid)) throw new Error('Invalid backup task ID.');
-    if (task.windowsPasswordRequired && !windowsPassword) {
+    if (scheduleChanged && task.windowsPasswordRequired && !windowsPassword) {
       throw new Error('Enter your Windows sign-in password to update this task.');
     }
     const taskName = `${TASK_ID}_${task.uuid}`;
@@ -1097,8 +1097,7 @@ $taskTrigger = New-ScheduledTaskTrigger -At $startTime -Daily -DaysInterval 7
     }
 
     // Windows needs fresh credentials for password logon, even for trigger-only edits.
-    const requiresPassword = task.windowsPasswordRequired === true;
-    const credentials = requiresPassword
+    const credentials = windowsPassword
       ? `-User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -Password $env:${WIN_PASS_ENV}`
       : '';
     // New-ScheduledTaskTrigger lacks monthly triggers. Update the existing COM
@@ -1116,20 +1115,21 @@ $trigger = $definition.Triggers.Create(4)
 $trigger.StartBoundary = "${formatDateForTask(task.schedule.startDate, true)}"
 $trigger.DaysOfMonth = 1
 $trigger.MonthsOfYear = 0x0FFF
-$root.RegisterTaskDefinition("${taskName}", $definition, 4, $definition.Principal.UserId, ${requiresPassword ? `$env:${WIN_PASS_ENV}` : '$null'}, $definition.Principal.LogonType) | Out-Null
+$root.RegisterTaskDefinition("${taskName}", $definition, 4, $definition.Principal.UserId, ${windowsPassword ? `$env:${WIN_PASS_ENV}` : '$null'}, $definition.Principal.LogonType) | Out-Null
 `;
     const batPath = this.scriptPath(task.uuid);
     const previous = fs.readFileSync(batPath);
     const updated = this.buildActionBat(task, username);
     try {
       fs.writeFileSync(batPath, updated);
+      if (!scheduleChanged) return;
       await this.runScript(`$ErrorActionPreference = 'Stop'\n${update}`, `update_trigger_${task.uuid}`,
-        requiresPassword && windowsPassword ? { [WIN_PASS_ENV]: windowsPassword } : undefined);
+        windowsPassword ? { [WIN_PASS_ENV]: windowsPassword } : undefined);
     } catch (err) {
       // queryTasks reads the start date from the BAT, not just the trigger.
       fs.writeFileSync(batPath, previous);
       if (/0x8007052e|user name or password is incorrect/i.test(describeFailure(err))) {
-        throw new Error('Windows rejected the task sign-in. Check your Windows account password, not your PIN or Samba password.');
+        throw new Error('Windows rejected the task sign-in. Open Edit and enter your Windows password, not your PIN or Samba password.');
       }
       throw err;
     }

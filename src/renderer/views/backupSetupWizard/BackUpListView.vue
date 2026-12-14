@@ -241,15 +241,18 @@
             </span>
           </div>
 
-          <div v-if="editTask.windowsPasswordRequired" class="border-t border-default pt-4">
+          <div v-if="isWindows" class="border-t border-default pt-4">
             <div class="flex items-center gap-3">
               <label for="edit-windows-password" class="w-[140px] font-semibold text-sm shrink-0">Windows Password</label>
-              <input id="edit-windows-password" v-model="editWindowsPassword" type="password" required
+              <input id="edit-windows-password" v-model="editWindowsPassword" type="password"
+                :disabled="!scheduleChanged" :required="scheduleChanged && editTask.windowsPasswordRequired"
                 aria-describedby="edit-windows-hint" autocomplete="off"
                 class="input-textlike flex-1 rounded-lg px-3 py-2 border border-default" />
             </div>
             <p id="edit-windows-hint" class="text-sm text-muted mt-2">
-              Windows needs your sign-in password to update this task. Use your PC account password, not your PIN or Samba password.
+              <template v-if="!scheduleChanged">No Windows password needed unless you change the schedule.</template>
+              <template v-else-if="editTask.windowsPasswordRequired">Enter your Windows sign-in password, not your PIN or Samba password.</template>
+              <template v-else>Leave blank unless Windows asks for your sign-in password. Do not use your PIN or Samba password.</template>
             </p>
           </div>
 
@@ -308,13 +311,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onActivated, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, nextTick, onActivated, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { BackUpTask, IPCRouter, unwrap, type TaskSchedule } from '@45drives/houston-common-lib';
 import { Modal, confirm } from '@45drives/houston-common-ui';
 import CredentialsModal from "../../components/CredentialsModal.vue";
 import { formatFrequency } from "./utils";
 import { SimpleCalendar } from "../../components/calendar";
-import { thisOsInjectionKey } from '../../keys/injection-keys';
 import { ArrowPathIcon, CalendarIcon, PlayIcon, StopIcon, EyeIcon as EyeIcon24, PencilSquareIcon, DocumentTextIcon, TrashIcon, FolderOpenIcon, XMarkIcon, CheckIcon } from '@heroicons/vue/24/outline';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/20/solid';
 import { CircleStackIcon } from '@heroicons/vue/24/outline';
@@ -343,7 +345,7 @@ const emit = defineEmits<{
 const backUpTasks = ref<BackUpTask[]>([]);
 const selectedBackUps = ref<BackUpTask[]>([]);
 const isLoading = ref(true);
-const thisOs = inject(thisOsInjectionKey);
+const isWindows = ref(false);
 
 const credsModalRef = ref<InstanceType<typeof CredentialsModal> | null>(null);
 
@@ -354,7 +356,7 @@ const { requestTour, activeTour } = useTourManager();
 const editTourSteps: TourStep[] = [
   {
     target: '[data-tour="edit-modal"]',
-    message: 'This is the Edit Backup Task modal.\n\nYou can change the backup name, source folder, schedule type and frequency, and update your server login details.\n\nLeave login fields blank to keep the existing ones.',
+    message: 'Change the backup name, source folder, schedule, or server login. Leave both Samba fields blank to keep the saved login. Windows may require your PC password for schedule changes.',
   },
 ];
 
@@ -609,9 +611,21 @@ function taskStatusDotClass(task: BackUpTask): string {
 const showEditModal = ref(false);
 const editTask = ref<(BackUpTask & { windowsPasswordRequired?: boolean }) | null>(null);
 const editWindowsPassword = ref('');
-const canSaveEdit = computed(() => !!editTask.value && (!editTask.value.windowsPasswordRequired || !!editWindowsPassword.value));
+const originalSchedule = ref<TaskSchedule>();
 const editScheduleMode = ref<'interval' | 'custom'>('interval');
 const editFrequency = ref<'hour' | 'day' | 'week' | 'month'>('day');
+const scheduleChanged = computed(() => {
+  const original = originalSchedule.value;
+  const current = editTask.value?.schedule;
+  if (!original || !current) return false;
+  if (editScheduleMode.value === 'interval') {
+    return inferScheduleMode(original) !== 'interval' || editFrequency.value !== original.repeatFrequency;
+  }
+  return current.repeatFrequency !== original.repeatFrequency ||
+    new Date(current.startDate).getTime() !== original.startDate.getTime();
+});
+const canSaveEdit = computed(() => !!editTask.value &&
+  (!scheduleChanged.value || !editTask.value.windowsPasswordRequired || !!editWindowsPassword.value));
 const editUsername = ref('');
 const editPassword = ref('');
 const showEditPassword = ref(false);
@@ -628,6 +642,8 @@ function inferScheduleMode(schedule: BackUpTask['schedule']): 'interval' | 'cust
 async function editSelectedSchedules() {
   if (selectedBackUps.value.length !== 1) return;
   const task = selectedBackUps.value[0];
+  isWindows.value = (await window.electron.getOS()) === 'win';
+  originalSchedule.value = { ...task.schedule, startDate: new Date(task.schedule.startDate) };
   editTask.value = JSON.parse(JSON.stringify(task));
   editTask.value!.schedule.startDate = new Date(task.schedule.startDate);
   editScheduleMode.value = inferScheduleMode(task.schedule);
@@ -677,7 +693,7 @@ function saveEdit() {
   if (!editTask.value || !canSaveEdit.value) return;
 
   // Apply simple interval schedule if in interval mode
-  if (editScheduleMode.value === 'interval') {
+  if (editScheduleMode.value === 'interval' && scheduleChanged.value) {
     editTask.value.schedule.repeatFrequency = editFrequency.value;
     const now = new Date();
     const nextDate = new Date(now);
@@ -700,6 +716,8 @@ function saveEdit() {
         break;
     }
     editTask.value.schedule.startDate = nextDate;
+  } else if (!scheduleChanged.value && originalSchedule.value) {
+    editTask.value.schedule = originalSchedule.value;
   }
 
   // Only sendBackupTasks confirms the scheduler accepted the edit.
@@ -708,7 +726,8 @@ function saveEdit() {
     task: editTask.value,
     username: editUsername.value,
     password: editPassword.value,
-    windowsPassword: editTask.value.windowsPasswordRequired ? editWindowsPassword.value : undefined,
+    scheduleChanged: scheduleChanged.value,
+    windowsPassword: isWindows.value && scheduleChanged.value ? editWindowsPassword.value || undefined : undefined,
   }));
 
   cancelEdit();

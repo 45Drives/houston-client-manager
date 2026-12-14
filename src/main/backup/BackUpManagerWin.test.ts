@@ -36,7 +36,7 @@ class Scheduler extends BackUpManagerWin {
   protected async runScript(script: string, name: string, env?: Record<string, string>) {
     if (name === 'query_tasks') {
       return { stderr: '', stdout: JSON.stringify({
-        Principal: { LogonType: this.logonType },
+        WindowsLogonType: this.logonType,
         Actions: [{ CimInstanceProperties: [{ Name: 'Arguments', Value: `/C "${bat}"` }] }],
         Triggers: [{ CimInstanceProperties: { StartBoundary: '2026-12-14T12:00:00' } }],
       }) };
@@ -58,6 +58,17 @@ async function edit(manager: Scheduler) {
 }
 
 afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+it('keeps the registered trigger and Windows sign-in untouched on a rename', async () => {
+  const manager = new Scheduler();
+  manager.logonType = 'Password';
+  await edit(manager);
+  const [task] = await manager.queryTasks();
+  task.name = 'Renamed';
+  await manager.updateSchedule(task, 'backup', 'share-pass', undefined, false);
+  expect(manager.scripts).toHaveLength(0);
+  expect(fs.readFileSync(bat, 'utf8')).toContain(':: name        = Renamed');
+});
 
 it('edits a reloaded hourly task in place without changing its share-relative destination', async () => {
   const manager = new Scheduler();

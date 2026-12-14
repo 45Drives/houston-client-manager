@@ -12,7 +12,7 @@ export interface BackUpManager {
   queryTasks(): Promise<BackUpTask[]>
   unschedule(task: BackUpTask): Promise<void>
   schedule(task: BackUpTask, username: string, password: string): Promise<{stdout: string, stderr: string}>
-  updateSchedule(task: BackUpTask, username: string, password: string, windowsPassword?: string): Promise<void>;
+  updateSchedule(task: BackUpTask, username: string, password: string, windowsPassword?: string, scheduleChanged?: boolean): Promise<void>;
   unscheduleSelectedTasks?(tasks: BackUpTask[]): Promise<void>;
   isFirstBackupNeeded?(host: string, share: string, smbUser: string): boolean;
   scheduleAllTasks?(
