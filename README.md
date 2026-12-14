@@ -71,7 +71,9 @@ If you plan to create **local backups**, grant `cron` Full Disk Access:
 | Rocky / RHEL / AlmaLinux / Fedora | `45Drives-Storage-Wizard-<version>-linux-x86_64.rpm` | `sudo dnf install ./45Drives-Storage-Wizard-<version>-linux-x86_64.rpm` |
 | Arch / Manjaro | `45Drives-Storage-Wizard-<version>-linux-x64.pacman` | `sudo pacman -U ./45Drives-Storage-Wizard-<version>-linux-x64.pacman` |
 
-The `.deb` and `.rpm` files can also be opened directly in GNOME Software or KDE Discover. Once installed, launch from your desktop application menu or run `45drives-setup-wizard` in a terminal.
+The `.deb` and `.rpm` files can also be opened directly in GNOME Software or KDE Discover. On Debian and Ubuntu, installing the new `.deb` with APT replaces `45drives-setup-wizard` with `45drives-storage-wizard`. APT lists the old package for removal as part of this change. No manual uninstall is needed.
+
+Launch from your desktop application menu or run `45drives-setup-wizard` in a terminal. The command name stays the same for compatibility with existing scripts.
 
 Root privileges are requested only when required — creating an `fstab` entry for an SMB mount, installing a `cron` job for scheduled backups, or reading a protected folder. Subsequent tasks for the same server usually will not re-prompt.
 

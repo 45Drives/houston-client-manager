@@ -76,6 +76,12 @@
         "icon": "linux"
     },
     "deb": {
+        "packageName": "45drives-storage-wizard",
+        "fpm": [
+            "--conflicts", "45drives-setup-wizard",
+            "--replaces", "45drives-setup-wizard",
+            "--provides", "45drives-setup-wizard"
+        ],
         "afterInstall": "assets/linux/after-install.tpl",
         "depends": [
             "libgtk-3-0",
