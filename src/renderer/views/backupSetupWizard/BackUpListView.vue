@@ -123,7 +123,7 @@
             <td class="px-3 py-1.5 truncate text-gray-500" :style="{ maxWidth: colWidths[2] + 'px' }"
               :title="task.smb_user">{{ task.smb_user }}</td>
             <td class="px-3 py-1.5 truncate text-gray-500" :style="{ maxWidth: colWidths[3] + 'px' }"
-              :title="sourceText(task)">{{ sourceText(task) }}</td>
+              :title="task.source">{{ task.source || '-' }}</td>
             <td class="px-3 py-1.5 truncate text-gray-500" :style="{ maxWidth: colWidths[4] + 'px' }"
               :title="fullDestPath(task)">{{ destinationText(task) }}</td>
             <td class="px-3 py-1.5 capitalize text-gray-500">{{ formatFrequency(task.schedule?.repeatFrequency) }}</td>
@@ -450,12 +450,6 @@ function fullDestPath(task: BackUpTask) {
   if (folder.endsWith(task.uuid)) {
     folder = folder.slice(0, -task.uuid.length).replace(/\/?$/, '').replace(/\/$/, '');
   }
-  return `${base}${folder ? '/' + folder : ''}` || '-';
-}
-
-function sourceText(task: BackUpTask) {
-  const base = `${task.host ?? ''}${task.share ? `:${task.share}` : ''}`;
-  const folder = trimLeadingSlash(task.source || '');
   return `${base}${folder ? '/' + folder : ''}` || '-';
 }
 

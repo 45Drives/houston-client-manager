@@ -21,6 +21,30 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('keeps local source paths separate from the destination server and share', async () => {
+  const app = createApp(BackUpListView, { selectedCount: 0, runningTaskIds: [] });
+  const root = document.createElement('div');
+  app.mount(root);
+  try {
+    const sources = [String.raw`C:\Users\tester\Downloads`, '/home/tester/Downloads'];
+    const tasks = sources.map((source, i) => ({
+      uuid: `task-${i}`, source, host: '192.0.2.1', share: 'storage', target: 'Downloads',
+      schedule: { repeatFrequency: 'day', startDate: new Date() },
+    }));
+    ipc.addEventListener.mock.calls[0][1](JSON.stringify({ type: 'sendBackupTasks', tasks }));
+    await nextTick();
+    const rows = root.querySelectorAll<HTMLTableRowElement>('tbody tr');
+    expect(rows).toHaveLength(sources.length);
+    rows.forEach(({ cells }, i) => {
+      expect(cells[3].textContent).toBe(sources[i]);
+      expect(cells[3].title).toBe(sources[i]);
+      expect(cells[4].textContent).toBe('192.0.2.1:storage');
+    });
+  } finally {
+    app.unmount();
+  }
+});
+
 it.each([
   { required: false, revert: false },
   { required: true, revert: false },
