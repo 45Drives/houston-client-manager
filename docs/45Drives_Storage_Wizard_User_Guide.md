@@ -1207,6 +1207,8 @@ Select one or more tasks to enable the action buttons:
 | **Delete** (trash icon) | Removes the task |
 | **Refresh** | Re-reads tasks from the system |
 
+If **Edit** asks for a **Windows Password**, enter the password you use to sign in to this PC, not your PIN or Samba password. Windows Task Scheduler needs it again to update tasks that run under your password while you are signed out.
+
 After a schedule edit, **Frequency** and **Next Run** update when the app reads the saved task back from the system. If you see an error, click **Refresh** to check the registered schedule before relying on the next run.
 
 A running task also gets its own stop button in its row — hover it for *"Stop this run"*. Either way you are asked to confirm: *"Stopping now keeps whatever has already been copied; the next run picks up where this one left off."* A stopped task is reported as **Cancelled**, not **Failed**, so it does not count against your failure total.

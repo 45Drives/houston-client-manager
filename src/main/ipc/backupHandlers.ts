@@ -352,7 +352,7 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
       }
 
       try {
-        await backupManager.updateSchedule(task, username, password);
+        await backupManager.updateSchedule(task, username, password, message.windowsPassword);
         ctx.jsonLogger.info({ event: 'updateBackUpTask_success', taskUuid: task.uuid });
         const label = task.name || task.description;
         const date = new Date(task.schedule.startDate);

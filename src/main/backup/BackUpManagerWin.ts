@@ -11,6 +11,7 @@ import { exec } from "child_process";
 import { assertSafeHost, assertSafeShare, assertSafeUsername, escapeCmdValue } from "../security";
 import { getCredentialManager } from '../credentialManager';
 import { syncBackupConfig, getClientId, batchEventSnippet } from './broadcasterApi';
+import { isSafeUuid } from './runRegistry';
 
 const TASK_ID = "Houston_Backup_Task";
 const logPath = path.join(app.getPath('userData'), 'logs');
@@ -49,6 +50,7 @@ const cancelledRuns = new Set<string>();
  * already. Interactive-token logon is deliberately not an option — it would stop the
  * backup as soon as the user signed out. */
 type LogonMode = 'password' | 's4u';
+type WindowsBackupTask = BackUpTask & { windowsPasswordRequired?: boolean };
 
 interface TaskData {
   source?: string;
@@ -197,7 +199,8 @@ export class BackUpManagerWin implements BackUpManager {
               return null;
             }
 
-            const backUpTask: BackUpTask = {
+            const backUpTask: WindowsBackupTask = {
+              windowsPasswordRequired: /^(1|Password)$/i.test(String(task.Principal?.LogonType)),
               uuid: actionDetails.uuid!,
               description: actionDetails.description!,
               name: actionDetails.name as string || undefined,
@@ -1074,7 +1077,11 @@ $taskTrigger = New-ScheduledTaskTrigger -At $startTime -Daily -DaysInterval 7
     }
   }
 
-  async updateSchedule(task: BackUpTask, username: string, password: string): Promise<void> {
+  async updateSchedule(task: WindowsBackupTask, username: string, _password: string, windowsPassword?: string): Promise<void> {
+    if (!isSafeUuid(task.uuid)) throw new Error('Invalid backup task ID.');
+    if (task.windowsPasswordRequired && !windowsPassword) {
+      throw new Error('Enter your Windows sign-in password to update this task.');
+    }
     const taskName = `${TASK_ID}_${task.uuid}`;
     const triggerScript = this.scheduleToTaskTrigger(task.schedule);
 
@@ -1089,51 +1096,42 @@ $taskTrigger = New-ScheduledTaskTrigger -At $startTime -Daily -DaysInterval 7
       task.share = assertSafeShare(sharePath.split('/')[0]);
     }
 
-    /* Re-registering would throw away the credential Windows stores to run this backup
-     * while the user is signed out, and we no longer have their sign-in password to
-     * supply again. Editing the trigger in place keeps the existing principal intact.
-     * Monthly schedules have no PowerShell trigger, so they still go the long way. */
-    if (triggerScript) {
-      const batPath = this.scriptPath(task.uuid);
-      const previous = fs.readFileSync(batPath);
-      const updated = this.buildActionBat(task, username);
-      try {
-        fs.writeFileSync(batPath, updated);
-        await this.runScript(`
-$ErrorActionPreference = 'Stop'
+    // Windows needs fresh credentials for password logon, even for trigger-only edits.
+    const requiresPassword = task.windowsPasswordRequired === true;
+    const credentials = requiresPassword
+      ? `-User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -Password $env:${WIN_PASS_ENV}`
+      : '';
+    // New-ScheduledTaskTrigger lacks monthly triggers. Update the existing COM
+    // definition (TASK_UPDATE = 4) so a rejected edit never removes the task.
+    const update = triggerScript ? `
 ${triggerScript}
-Set-ScheduledTask -TaskName "${taskName}" -Trigger $taskTrigger -ErrorAction Stop | Out-Null
-`, `update_trigger_${task.uuid}`);
-        return;
-      } catch (e) {
-        // queryTasks reads the start date from the BAT, not just the trigger.
-        fs.writeFileSync(batPath, previous);
-        throw e;
-      }
-    }
-
-    const deleteScript = `
-$ErrorActionPreference = 'Stop'
-if (Get-ScheduledTask -TaskName "${taskName}" -ErrorAction SilentlyContinue) {
-  Unregister-ScheduledTask -TaskName "${taskName}" -Confirm:$false -ErrorAction Stop
-} else {
-  Write-Host "Task '${taskName}' not found - skipping delete"
-}
+Set-ScheduledTask -TaskName "${taskName}" -Trigger $taskTrigger ${credentials} -ErrorAction Stop | Out-Null
+` : `
+$svc = New-Object -ComObject "Schedule.Service"
+$svc.Connect()
+$root = $svc.GetFolder("\\")
+$definition = $root.GetTask("${taskName}").Definition
+$definition.Triggers.Clear()
+$trigger = $definition.Triggers.Create(4)
+$trigger.StartBoundary = "${formatDateForTask(task.schedule.startDate, true)}"
+$trigger.DaysOfMonth = 1
+$trigger.MonthsOfYear = 0x0FFF
+$root.RegisterTaskDefinition("${taskName}", $definition, 4, $definition.Principal.UserId, ${requiresPassword ? `$env:${WIN_PASS_ENV}` : '$null'}, $definition.Principal.LogonType) | Out-Null
 `;
-
+    const batPath = this.scriptPath(task.uuid);
+    const previous = fs.readFileSync(batPath);
+    const updated = this.buildActionBat(task, username);
     try {
-      // Step 1: Remove old version (try user-level first, fallback to admin)
-      try {
-        await this.runScript(deleteScript, `delete_${task.uuid}_user`);
-      } catch {
-        await this.runScriptAdmin(deleteScript, `delete_${task.uuid}_admin`);
-      }
-
-      // Step 2: Recreate with new schedule
-      await this.schedule(task, username, password);
+      fs.writeFileSync(batPath, updated);
+      await this.runScript(`$ErrorActionPreference = 'Stop'\n${update}`, `update_trigger_${task.uuid}`,
+        requiresPassword && windowsPassword ? { [WIN_PASS_ENV]: windowsPassword } : undefined);
     } catch (err) {
-      console.error(` Failed to update schedule for ${taskName}:`, err);
-      throw new Error(`Failed to update task: ${err instanceof Error ? err.message : String(err)}`);
+      // queryTasks reads the start date from the BAT, not just the trigger.
+      fs.writeFileSync(batPath, previous);
+      if (/0x8007052e|user name or password is incorrect/i.test(describeFailure(err))) {
+        throw new Error('Windows rejected the task sign-in. Check your Windows account password, not your PIN or Samba password.');
+      }
+      throw err;
     }
   }
 

@@ -241,6 +241,18 @@
             </span>
           </div>
 
+          <div v-if="editTask.windowsPasswordRequired" class="border-t border-default pt-4">
+            <div class="flex items-center gap-3">
+              <label for="edit-windows-password" class="w-[140px] font-semibold text-sm shrink-0">Windows Password</label>
+              <input id="edit-windows-password" v-model="editWindowsPassword" type="password" required
+                aria-describedby="edit-windows-hint" autocomplete="off"
+                class="input-textlike flex-1 rounded-lg px-3 py-2 border border-default" />
+            </div>
+            <p id="edit-windows-hint" class="text-sm text-muted mt-2">
+              Windows needs your sign-in password to update this task. Use your PC account password, not your PIN or Samba password.
+            </p>
+          </div>
+
           <!-- Credentials -->
           <div class="border-t border-default pt-4 mt-4">
             <p class="text-sm text-muted mb-3">
@@ -274,7 +286,7 @@
             <XMarkIcon class="w-4 h-4" />
             Cancel
           </button>
-          <button class="btn btn-sm btn-primary btn-with-icon w-fit" @click="saveEdit">
+          <button class="btn btn-sm btn-primary btn-with-icon w-fit" :disabled="!canSaveEdit" @click="saveEdit">
             <CheckIcon class="w-4 h-4" />
             Save Changes
           </button>
@@ -595,7 +607,9 @@ function taskStatusDotClass(task: BackUpTask): string {
 // Exposed hooks for parent actions
 // -- Edit modal state --
 const showEditModal = ref(false);
-const editTask = ref<BackUpTask | null>(null);
+const editTask = ref<(BackUpTask & { windowsPasswordRequired?: boolean }) | null>(null);
+const editWindowsPassword = ref('');
+const canSaveEdit = computed(() => !!editTask.value && (!editTask.value.windowsPasswordRequired || !!editWindowsPassword.value));
 const editScheduleMode = ref<'interval' | 'custom'>('interval');
 const editFrequency = ref<'hour' | 'day' | 'week' | 'month'>('day');
 const editUsername = ref('');
@@ -653,12 +667,14 @@ async function openEditCalendar() {
 }
 
 function cancelEdit() {
+  editWindowsPassword.value = '';
+  editPassword.value = '';
   showEditModal.value = false;
   editTask.value = null;
 }
 
 function saveEdit() {
-  if (!editTask.value) return;
+  if (!editTask.value || !canSaveEdit.value) return;
 
   // Apply simple interval schedule if in interval mode
   if (editScheduleMode.value === 'interval') {
@@ -691,11 +707,11 @@ function saveEdit() {
     type: "updateBackUpTask",
     task: editTask.value,
     username: editUsername.value,
-    password: editPassword.value
+    password: editPassword.value,
+    windowsPassword: editTask.value.windowsPasswordRequired ? editWindowsPassword.value : undefined,
   }));
 
-  showEditModal.value = false;
-  editTask.value = null;
+  cancelEdit();
 
   // Update selection to reflect changes
   selectedBackUps.value = [];
