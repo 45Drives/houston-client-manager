@@ -1219,6 +1219,8 @@ While backups run, a progress panel appears at the bottom: *"N backups in progre
 
 In **View/Restore**, **Delete** permanently removes the entire selected backup from the server, including unchecked files. It does not delete local source files or remove the scheduled task. The next run can recreate the backup.
 
+Deletion can stop partway through if a folder is in use or the server denies access. Close files open on the share, check the server user's delete permissions, then reopen **View/Restore** before retrying. If the backup marker is missing, Windows can remove only empty folders along the saved backup path.
+
 ![Local backup progress panel](images/local-backup-progress.png)
 <!-- SCREENSHOT: The bottom progress panel showing two or three running backups, each with its name, a partially-filled progress bar, a percentage, and the ✕ dismiss button. Include one row with the indeterminate animated bar if possible. -->
 

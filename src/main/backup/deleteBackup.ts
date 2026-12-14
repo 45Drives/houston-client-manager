@@ -3,6 +3,54 @@ import path from 'path';
 import type { BackUpTask } from '@45drives/houston-common-lib';
 import { isBackupRunning } from './runRegistry';
 
+const unverified = 'Could not verify the backup folder on the share.';
+
+async function removeWindowsDirectory(dir: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.rmdir(dir);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (!code || !['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'].includes(code)) throw error;
+      if (attempt === 3) {
+        throw new Error(`Windows could not remove "${dir}" (${code}). Close open files and check that the SMB user has delete permission.`);
+      }
+      // Robocopy preserves folder attributes. Node clears read-only on files, not on rmdir.
+      if (attempt === 0 && (code === 'EPERM' || code === 'EACCES')) {
+        const stat = await fs.lstat(dir);
+        if (!stat.isDirectory()) throw error;
+        if (!(stat.mode & 0o200)) await fs.chmod(dir, stat.mode | 0o200);
+      }
+      await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+}
+
+async function removeWindowsTree(dir: string, backupRoot: string) {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  // Keep the marker for a retry if any payload file or directory is locked.
+  if (dir === backupRoot) entries.sort((a, b) => Number(a.name === '.houston') - Number(b.name === '.houston'));
+  for (const entry of entries) {
+    const child = path.join(dir, entry.name);
+    if (entry.isDirectory()) await removeWindowsTree(child, backupRoot);
+    else await fs.rm(child, { maxRetries: 3, retryDelay: 150 });
+  }
+  await removeWindowsDirectory(dir);
+}
+
+// Older recursive deletes could remove the marker first. Only rmdir the saved
+// path's empty remnants in that case; never unlink files or follow links.
+async function removeEmptyRemnants(dir: string, parts: string[]) {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  if (entries.length) {
+    const [entry] = entries;
+    if (entries.length !== 1 || !entry.isDirectory() || entry.name !== parts[0]) throw new Error(unverified);
+    await removeEmptyRemnants(path.join(dir, entry.name), parts.slice(1));
+  }
+  await removeWindowsDirectory(dir);
+}
+
 export async function deleteBackup(
   request: { uuids: unknown; smb_host: string; smb_share: string; smb_user: string },
   tasks: BackUpTask[],
@@ -32,10 +80,16 @@ export async function deleteBackup(
   const folder = path.join(root, uuid);
   const marker = path.join(folder, '.houston');
   // Legacy Windows markers can contain invalid JSON. Check the layout without following links.
-  if (!(await fs.lstat(folder)).isDirectory() || !(await fs.lstat(marker)).isDirectory() ||
-      !(await fs.lstat(path.join(marker, 'client.json'))).isFile()) {
-    throw new Error('Could not verify the backup folder on the share.');
+  if (!(await fs.lstat(folder)).isDirectory()) throw new Error(unverified);
+  try {
+    if (!(await fs.lstat(marker)).isDirectory() ||
+        !(await fs.lstat(path.join(marker, 'client.json'))).isFile()) throw new Error(unverified);
+  } catch (error) {
+    if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    await removeEmptyRemnants(folder, relative.split('/').slice(1));
+    return uuid;
   }
-  await fs.rm(folder, { recursive: true });
+  if (process.platform === 'win32') await removeWindowsTree(folder, folder);
+  else await fs.rm(folder, { recursive: true });
   return uuid;
 }
