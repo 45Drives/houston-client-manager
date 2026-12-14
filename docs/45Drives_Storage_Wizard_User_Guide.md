@@ -1215,7 +1215,9 @@ A running task also gets its own stop button in its row — hover it for *"Stop 
 
 When no tasks exist you will see *"No backup tasks found"* and *"Click New Backup above to create your first backup task."*
 
-While backups run, a progress panel appears at the bottom: *"N backups in progress"*. Windows shows an animated bar because Robocopy reports progress for individual files, not the whole backup. **File progress** can drop when another file starts. Check **Last Run** and the task log for the final result. Click the ✕ on a finished row to dismiss it.
+While backups run, a progress panel appears at the bottom: *"N backups in progress"*. On Windows, scheduled backups and **Run Now** first scan for new and changed files. This adds a scan before copying but excludes unchanged files from the total. The bar estimates overall progress from Robocopy's writes across all workers. File counts show files reported by Robocopy, not verified copies. Speed and time remaining are estimates. If Windows cannot report a size or rate, the bar may stay animated. Only a successful finish reaches 100%. Check **Last Run** and the task log for the final result. Click the ✕ on a finished row to dismiss it.
+
+In **View/Restore**, **Delete** permanently removes the entire selected backup from the server, including unchecked files. It does not delete local source files or remove the scheduled task. The next run can recreate the backup.
 
 ![Local backup progress panel](images/local-backup-progress.png)
 <!-- SCREENSHOT: The bottom progress panel showing two or three running backups, each with its name, a partially-filled progress bar, a percentage, and the ✕ dismiss button. Include one row with the indeterminate animated bar if possible. -->

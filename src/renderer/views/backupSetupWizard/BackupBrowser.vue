@@ -15,6 +15,7 @@
                 <select
                     class="bg-well border border-default rounded px-2 py-1 text-sm text-default min-w-[200px]"
                     :value="selectedBackup?.uuid ?? ''"
+                    :disabled="!!deleting"
                     @change="onBackupDropdownChange($event)">
                     <option value="" disabled>Select a backup…</option>
                     <option v-for="b in filteredBackups" :key="b.uuid" :value="b.uuid">
@@ -278,22 +279,23 @@
 
                 <!-- Action buttons -->
                 <div v-if="selectedBackup" class="shrink-0 flex flex-col gap-2" data-tour="restore-actions">
+                    <p v-if="deleteError" role="alert" class="text-sm break-words text-rose-600 dark:text-rose-400">{{ deleteError }}</p>
                     <button class="btn btn-primary w-full h-fit flex items-center justify-center gap-1.5 py-2.5"
-                        :disabled="selectedFilesCount === 0 || isRestoring"
+                        :disabled="selectedFilesCount === 0 || isRestoring || !!deleting"
                         @click="restoreSelected">
                         <ArrowDownTrayIcon class="w-4 h-4" />
                         {{ isRestoring ? 'Restore in progress…' : `Restore Selected (${selectedFilesCount})` }}
                     </button>
                     <div class="flex gap-2">
                         <button class="btn btn-sm btn-outline-shadow flex-1 h-fit flex items-center justify-center gap-1.5"
-                            @click="openSelectedBackupFolder">
+                            :disabled="!!deleting" @click="openSelectedBackupFolder">
                             <FolderOpenIcon class="w-4 h-4" />
                             Open Folder
                         </button>
                         <button class="btn btn-sm btn-secondary flex-1 h-fit flex items-center justify-center gap-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20"
-                            @click="deleteSingleBackup">
+                            :disabled="!!deleting || isRestoring || filesLoading" @click="deleteSingleBackup">
                             <TrashIcon class="w-4 h-4" />
-                            Delete
+                            {{ deleting ? 'Deleting…' : 'Delete' }}
                         </button>
                     </div>
                 </div>
@@ -372,9 +374,8 @@ const focusedFile = ref<RichFileEntry | null>(null)
 const backups = ref<RichBackupEntry[]>([])
 const selectedBackup = ref<RichBackupEntry | null>(null)
 
-// Multi-select map for delete
-const multiSelectedMap = ref<Record<string, boolean>>({})
-const multiSelectedUuids = computed(() => Object.entries(multiSelectedMap.value).filter(([, v]) => v).map(([k]) => k))
+const deleting = ref('')
+const deleteError = ref('')
 
 const filteredBackups = computed(() => {
     const q = search.value.toLowerCase()
@@ -511,7 +512,7 @@ function resolveConnForTask(task: BackUpTask) {
 }
 
 function applyTasks(tasks: BackUpTask[]) {
-    multiSelectedMap.value = {}
+    deleteError.value = ''
     backups.value = tasks.map(taskToBackupEntry)
     selectedBackup.value = backups.value[0] || null
     if (selectedBackup.value) fetchBackupFiles(selectedBackup.value)
@@ -592,12 +593,18 @@ const ipcActionHandler = (raw: string) => {
             selectedBackup.value.files = files
             focusedFile.value = null
             filesLoading.value = false
-        } else if (response.type === 'deleteBackupsCompleted') {
-            // Remove deleted backups from the list
-            const deleted: string[] = response.uuids || []
-            backups.value = backups.value.filter(b => !deleted.includes(b.uuid))
-            for (const id of deleted) delete multiSelectedMap.value[id]
-            if (selectedBackup.value && deleted.includes(selectedBackup.value.uuid)) selectedBackup.value = null
+        } else if (response.type === 'deleteBackupsCompleted' && deleting.value) {
+            const id = deleting.value
+            deleting.value = ''
+            if (!response.uuids?.includes(id)) {
+                deleteError.value = `Could not delete backup: ${response.error || 'Refresh and try again.'}`
+                return
+            }
+            backups.value = backups.value.filter(b => b.uuid !== id)
+            selectedBackup.value = null
+            focusedFile.value = null
+            if (!backups.value.length) proceedToPreviousStep()
+            else void selectBackup(backups.value[0])
         }
     } catch (e) { console.debug('BackupBrowser action parse error:', e); }
 }
@@ -610,11 +617,11 @@ onUnmounted(() => {
     backups.value = []
     selectedBackup.value = null
     focusedFile.value = null
-    multiSelectedMap.value = {}
     // Restore state deliberately survives: it is shared and the run may still be going.
 })
 
 async function selectBackup(backup: RichBackupEntry) {
+    deleteError.value = ''
     selectedBackup.value = { ...backup, files: backup.files || [], __task: backup.__task }
     focusedFile.value = null
     await fetchBackupFiles(backup)
@@ -774,6 +781,7 @@ const showOpenFolderPrompt = computed(
 )
 
 const restoreSelected = async () => {
+    if (deleting.value) return
     if (!selectedBackup.value || !selectedBackup.value.__task) return
     if (isRestoring.value) return
 
@@ -830,20 +838,22 @@ function openSelectedBackupFolder() {
 }
 
 async function deleteSingleBackup() {
-    if (!selectedBackup.value || !selectedBackup.value.__task) return
+    const backup = selectedBackup.value
+    if (!backup?.__task || deleting.value || isRestoring.value || isConfirmOpen.value) return
+    isConfirmOpen.value = true
     const confirmed = await confirm({
         header: 'Permanently Delete This Backup?',
-        body: 'This will permanently delete the backed up directory on the server. This cannot be undone.',
+        body: `Delete the entire backup of ${backup.client} on ${backup.server}, including unselected files? This cannot be undone. The scheduled task stays and can recreate the backup.`,
         dangerous: true,
         confirmButtonText: 'Delete Backup'
     }).unwrapOr(false)
-    if (!confirmed) return
-
-    const conn = resolveConnForTask(selectedBackup.value.__task)
-    multiSelectedMap.value[selectedBackup.value.uuid] = true
+    isConfirmOpen.value = false
+    if (!confirmed || backup !== selectedBackup.value || isRestoring.value) return
+    deleteError.value = ''
+    deleting.value = backup.uuid
     IPCRouter.getInstance().send('backend', 'action', JSON.stringify({
         type: 'deleteBackups',
-        data: { ...conn, uuids: [selectedBackup.value.uuid] }
+        data: { ...resolveConnForTask(backup.__task), uuids: [backup.uuid] }
     }))
 }
 

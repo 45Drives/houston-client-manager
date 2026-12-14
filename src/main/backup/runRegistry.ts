@@ -50,6 +50,10 @@ function pgrep(uuid: string): Promise<boolean> {
   });
 }
 
+export async function isBackupRunning(uuid: string): Promise<boolean> {
+  return isTracked(uuid) || (process.platform !== 'win32' && isSafeUuid(uuid) && await pgrep(uuid));
+}
+
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /**

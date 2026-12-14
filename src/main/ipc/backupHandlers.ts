@@ -3,6 +3,7 @@ import { IPCRouter } from '../../../houston-common/houston-common-lib/lib/electr
 import { BackUpSetupConfigurator } from '../backup';
 import type { BackUpSetupConfig, BackUpTask } from '@45drives/houston-common-lib';
 import fetchBackups from '../backup/FetchBackups';
+import { deleteBackup } from '../backup/deleteBackup';
 import fetchFilesInBackup from '../backup/FetchFilesFromBackup';
 import restoreBackups, { cancelRestoreBackups } from '../backup/RestoreBackups';
 import { checkBackupTaskStatus } from '../backup/CheckSmbStatus';
@@ -164,6 +165,32 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
           type: 'fetchBackupsFromServerResult',
           result: { error: errMsg(err) || 'Failed to fetch backups' },
         }));
+      }
+      return true;
+    }
+
+    case 'deleteBackups': {
+      try {
+        const manager = ctx.getBackUpManager();
+        if (!manager) throw new Error('Backup manager unavailable.');
+        const uuid = await deleteBackup(message.data, await manager.queryTasks(), async (host, share, user) => {
+          if (getOS() !== 'mac' && getOS() !== 'win') {
+            const mounted = tryFstabMount(host, share, user);
+            if (mounted) return mounted;
+          }
+          const pass = resolvePassword(host, share, user, '');
+          const raw = await mountSmbPopup(host, share, user, pass, ctx.mainWindow, 'silent');
+          const result = extractJsonFromOutput(raw);
+          if (result.error) throw new Error(result.error);
+          return result.MountPoint;
+        });
+        ctx.jsonLogger.info({ event: 'deleteBackup_success', taskUuid: uuid });
+        router.send('renderer', 'action', JSON.stringify({ type: 'deleteBackupsCompleted', uuids: [uuid] }));
+        ctx.notify('Backup deleted from the server. The scheduled task was kept.');
+      } catch (err) {
+        const error = errMsg(err);
+        ctx.jsonLogger.error({ event: 'deleteBackup_error', error });
+        router.send('renderer', 'action', JSON.stringify({ type: 'deleteBackupsCompleted', uuids: [], error }));
       }
       return true;
     }

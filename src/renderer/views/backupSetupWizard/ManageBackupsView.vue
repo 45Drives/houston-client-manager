@@ -123,12 +123,16 @@
                         class="flex items-center gap-3 py-1.5">
                         <span class="text-sm font-medium text-default truncate min-w-[120px] max-w-[240px]"
                             :title="info.name">{{ info.name }}</span>
-                        <div class="flex-1 h-2.5 bg-default rounded-full overflow-hidden">
+                        <div class="flex-1 min-w-0">
+                        <div class="h-2.5 bg-default rounded-full overflow-hidden">
                             <div v-if="info.percent != null"
                                 class="h-full bg-primary rounded-full transition-all duration-300"
                                 :style="{ width: info.percent + '%' }" />
                             <div v-else
                                 class="h-full bg-primary/40 rounded-full animate-indeterminate-bar" />
+                        </div>
+                        <div v-if="info.percent != null && info.message.startsWith('≈')"
+                            class="mt-1 text-xs text-muted tabular-nums">{{ info.message }}</div>
                         </div>
                         <span class="text-sm text-muted whitespace-nowrap min-w-[80px] text-right">
                             {{ info.percent != null ? info.percent + '%' : info.message || 'Working…' }}

@@ -181,7 +181,8 @@ describe('BackUpManagerWin hourly trigger', () => {
   // Deny-ACL junctions in the user profile (My Music/My Pictures/My Videos)
   // return error 5, which robocopy reports as exit 8.
   it('excludes junction points from robocopy', () => {
-    expect(src).toMatch(/robocopy .*\/XJ/);
+    const helper = readFileSync(resolve(__dirname, 'static/backup_progress.ps1'), 'utf8');
+    expect(helper).toContain("'/XJ'");
   });
 
   // %DATE%/%TIME% are locale dependent, so the log banner must use the ISO

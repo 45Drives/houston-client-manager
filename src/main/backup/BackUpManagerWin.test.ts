@@ -10,13 +10,13 @@ vi.mock('../credentialManager', () => ({ getCredentialManager: vi.fn() }));
 vi.mock('./broadcasterApi', () => ({ batchEventSnippet: () => '' }));
 vi.mock('../utils', async importOriginal => ({
   ...await importOriginal<typeof import('../utils')>(),
-  getAssetSync: () => process.env.NODE_ENV === 'development' ? 'build/main/static/mount_smb.bat' : 'resources/static/mount_smb.bat',
+  getAssetSync: (_dir: string, name: string) => `${process.env.NODE_ENV === 'development' ? 'build/main' : 'resources'}/static/${name}`,
 }));
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wizard-schedule-'));
 vi.stubEnv('LOCALAPPDATA', directory);
 const { BackUpManagerWin } = await import('./BackUpManagerWin');
-const { windowsCopyActivity } = await import('./progressWatcher');
+const { windowsProgress } = await import('./progressWatcher');
 vi.unstubAllEnvs();
 const bat = path.join(directory, 'houston-backups', 'scripts', 'Houston_Backup_Task_12345678.bat');
 const original = String.raw`:: uuid        = 12345678
@@ -63,10 +63,22 @@ async function edit(manager: Scheduler) {
 afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
 
 it('labels Robocopy percentages as file activity, never overall completion', () => {
+  const windowsCopyActivity = (tail: string) => windowsProgress(tail)?.message ?? null;
   expect(windowsCopyActivity('99.0%\r100%\r65.1%\r')).toBe('File progress: 65%');
   expect(windowsCopyActivity('100%\r')).toBe('File progress: 100%');
   expect(windowsCopyActivity('100%\r\n[INFO] Backup task finished\r\n')).toBeNull();
   expect(windowsCopyActivity('99%\r\n[INFO] Backup task finished\r\n[INFO] Running robocopy ...')).toBe('Copying files...');
+});
+
+it('uses scan bytes and cumulative writes for the transfer, reserving 100 for success', () => {
+  const first = '[Houston] Scanning\r\n[Houston] Transfer 620000000 1000000000 2 7 10000\r\n';
+  expect(windowsProgress('[Houston] Scanning\r\n')).toEqual({ percent: null, message: 'Scanning files…' });
+  expect(windowsProgress(first)).toEqual({ percent: 62, message: '≈620 MB / 1 GB · 2 / 7 files · 62 MB/s · 7s left' });
+  expect(windowsProgress(first + '[Houston] Transfer 1000000100 1000000000 7 7 20000')).toMatchObject({ percent: 99 });
+  expect(windowsProgress(first + '[INFO] Backup task finished')).toBeNull();
+  expect(windowsProgress(first + '[INFO] Backup task finished rc=7\r\n')?.percent).toBe(100);
+  expect(windowsProgress(first + '[INFO] Backup task finished rc=8\r\n')).toBeNull();
+  expect(windowsProgress('[Houston] Transfer 0 0 0 0 0')?.percent).toBeNull();
 });
 
 it('writes parseable start and end events when upgrading an existing Windows task', async () => {
@@ -74,6 +86,7 @@ it('writes parseable start and end events when upgrading an existing Windows tas
   await edit(manager);
   expect(await manager.refreshAllTaskScripts()).toBe(1);
   const script = fs.readFileSync(bat, 'utf8');
+  expect(script).toContain('/static/backup_progress.ps1"');
   const events = script.split(/\r?\n/).filter(line => line.startsWith('>> "%EVENT_LOG%" echo '))
     .map(line => JSON.parse(line.slice(line.indexOf('{')).replace(/\^(.)/g, '$1')));
   expect(events.map(event => event.event)).toEqual(['backup_start', 'backup_end']);

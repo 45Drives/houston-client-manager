@@ -2,7 +2,7 @@ import { jsonLogger } from '../main';
 import { BackUpManager, BackupProgressCallback, CancelResult } from "./types";
 import { BackUpTask, TaskSchedule } from "@45drives/houston-common-lib";
 import { formatDateForTask, getAssetSync, getSmbTargetFromSmbTarget } from "../utils";
-import { readTail, windowsCopyActivity } from './progressWatcher';
+import { readTail, windowsProgress } from './progressWatcher';
 import { windowsCredentialFile, windowsCredentialsDir as CREDS_DIR, windowsScriptsDir as SCRIPTS_DIR } from './windowsPaths';
 import sudo from 'sudo-prompt';
 import path from "path";
@@ -31,11 +31,7 @@ const WIN_PASS_ENV = 'HOUSTON_WIN_ACCOUNT_PASSWORD';
 
 /* buildActionBat only runs when a task is scheduled, so fixes to the generated
  * script never reach tasks that already exist. Bump on every script change. */
-const ACTION_BAT_VERSION = 7;
-
-/* Task Scheduler reports a task it was told to stop as 0x41306 ("task terminated"). It is
- * an error code, but not a backup failure, so it is mapped separately below. */
-const TASK_TERMINATED_RESULT = 267014;
+const ACTION_BAT_VERSION = 8;
 
 /* uuids stopped from the UI, so the poll loop in runNow can exit at once instead of
  * waiting out its 3s tick and then reporting the stop as a failure. */
@@ -330,12 +326,9 @@ export class BackUpManagerWin implements BackUpManager {
 
     // 4) Poll for task completion (Start-ScheduledTask is fire-and-forget)
     const pollPs = `(Get-ScheduledTask -TaskName "${taskName}").State`;
-    const maxWaitMs = 30 * 60 * 1000; // 30 minutes
     const pollIntervalMs = 3000;
-    const startTime = Date.now();
-    let timedOut = false;
 
-    while (Date.now() - startTime < maxWaitMs) {
+    while (!cancelledRuns.has(task.uuid)) {
       await new Promise(r => setTimeout(r, pollIntervalMs));
       if (cancelledRuns.has(task.uuid)) break;
 
@@ -344,9 +337,9 @@ export class BackUpManagerWin implements BackUpManager {
         try {
           const currentSize = fs.statSync(consoleFile).size;
           if (currentSize > consoleSizeBefore) {
-            const tail = readTail(consoleFile, currentSize, Math.min(8192, currentSize - consoleSizeBefore));
-            const activity = tail && windowsCopyActivity(tail);
-            if (activity) onProgress(null, activity);
+            const tail = readTail(consoleFile, currentSize, 8192);
+            const activity = tail && windowsProgress(tail);
+            if (activity) onProgress(activity.percent, activity.message);
             consoleSizeBefore = currentSize;
           }
         } catch { /* log file not yet written */ }
@@ -355,15 +348,12 @@ export class BackUpManagerWin implements BackUpManager {
       try {
         const stateRes = await this.runScript(pollPs, `poll_task_${task.uuid}`);
         const state = stateRes.stdout.trim();
-        if (state !== 'Running' && state !== '4') {
+        if (!/^(Running|Queued|4|2)$/i.test(state)) {
           break;
         }
       } catch {
         break;
       }
-    }
-    if (Date.now() - startTime >= maxWaitMs) {
-      timedOut = true;
     }
 
     // 5) Read new log content written during this run
@@ -380,20 +370,16 @@ export class BackUpManagerWin implements BackUpManager {
       }
     } catch {}
 
-    if (timedOut) {
-      return { stdout: logContent, stderr: '[ERROR] Backup task still running after 30 minutes' };
-    }
-
     // 6) Check LastTaskResult (robocopy: 0-7 = success, 8+ = error)
     const resultPs = `(Get-ScheduledTaskInfo -TaskName "${taskName}").LastTaskResult`;
-    let lastResult = 0;
-    try {
-      const resultRes = await this.runScript(resultPs, `result_task_${task.uuid}`);
-      lastResult = parseInt(resultRes.stdout.trim(), 10) || 0;
-    } catch {}
-
-    if (lastResult >= 8 && lastResult !== TASK_TERMINATED_RESULT && !cancelledRuns.has(task.uuid)) {
+    const resultRes = await this.runScript(resultPs, `result_task_${task.uuid}`);
+    const lastResult = Number(resultRes.stdout.trim());
+    if (!cancelledRuns.has(task.uuid) && (!resultRes.stdout.trim() || !Number.isInteger(lastResult) ||
+        lastResult < 0 || lastResult >= 8)) {
       return { stdout: logContent, stderr: `[ERROR] Task exited with code ${lastResult}` };
+    }
+    if (!cancelledRuns.has(task.uuid) && !/Backup completed rc=[0-7]\b/.test(logContent)) {
+      return { stdout: logContent, stderr: '[ERROR] Could not verify backup completion. Check the task log.' };
     }
 
     cancelledRuns.delete(task.uuid);
@@ -806,10 +792,14 @@ if not exist "!MARKER_DIR!" mkdir "!MARKER_DIR!"
 :: --- copy payload ----------------------------------------------------------
 mkdir "!DEST!" 2>nul
 echo [INFO] Running robocopy ...
-:: /XJ: user profile folders contain deny-ACL junctions (My Music, My Pictures,
-:: My Videos) kept only for XP compatibility; following them returns error 5.
-robocopy "!SOURCE!" "!DEST!" /E /Z /FFT /XJ /R:2 /W:5 /MT:8 /V /NJH /bytes
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${getAssetSync('static', 'backup_progress.ps1')}"
 set "RC=!errorlevel!"
+if !RC! LSS 100 (
+  echo [ERROR] Could not run the Robocopy helper, code !RC! >> "%LOG%"
+  set "RC=16"
+) else (
+  set /a RC-=100
+)
 
 :_finish
 :: --- backup_end (with install_id + smb_user) -------------------------------
@@ -838,7 +828,7 @@ if !RC! GEQ 8 (
   set "ENDMSG=Backup completed rc=!RC!"
 )
 >> "%LOG%" echo ===== [!TS2!] !ENDMSG! =====
-echo [INFO] Backup task finished
+echo [INFO] Backup task finished rc=!RC!
 if !RC! GEQ 8 exit /b !RC!
 exit /b !RC!
 `.trimStart();

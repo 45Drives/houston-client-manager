@@ -63,15 +63,42 @@ function readJsonProgress(dir: string, emit: ProgressEmitter): void {
   prune(seen);
 }
 
-// Robocopy reports individual files, including multiple interleaved files under /MT.
-// Only a completed run may send a numeric 100 to the renderer.
-export function windowsCopyActivity(tail: string): string | null {
+function transferSize(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let index = 0;
+  while (bytes >= 1000 && index < units.length - 1) {
+    bytes /= 1000;
+    index++;
+  }
+  return `${Number(bytes.toFixed(1))} ${units[index]}`;
+}
+
+export function windowsProgress(tail: string): { percent: number | null; message: string } | null {
+  if (/\[INFO\] Backup task finished rc=[0-7]\s*$/.test(tail)) return { percent: 100, message: 'Complete' };
+  if (/\[INFO\] Backup task finished rc=\d+\s*$/.test(tail)) return null;
   const latest = tail.split('[INFO] Backup task finished').pop()!.trim();
   if (!latest) return null;
   const copy = latest.slice(Math.max(0, latest.lastIndexOf('[INFO] Running robocopy')));
+  const frame = copy.slice(copy.lastIndexOf('[Houston] ')).split(/\r?\n/, 1)[0];
+  if (frame === '[Houston] Scanning') return { percent: null, message: 'Scanning files…' };
+  const transfer = frame.match(/^\[Houston\] Transfer (\d+) (\d+) (\d+) (\d+) (\d+)$/);
+  if (transfer) {
+    const [written, total, listed, files, ms] = transfer.slice(1).map(Number);
+    if (!total) return { percent: null, message: 'Checking and copying files…' };
+    const bytes = Math.min(written, total);
+    const parts = [`≈${transferSize(bytes)} / ${transferSize(total)}`, `${Math.min(listed, files)} / ${files} files`];
+    if (ms && bytes && bytes < total) {
+      const rate = bytes * 1000 / ms;
+      const seconds = Math.ceil((total - bytes) / rate);
+      parts.push(`${transferSize(rate)}/s`, `${seconds >= 60 ? `${Math.floor(seconds / 60)}m ` : ''}${seconds % 60}s left`);
+    }
+    return { percent: Math.min(99, Math.floor(bytes / total * 100)), message: parts.join(' · ') };
+  }
+  // A running legacy task cannot be upgraded until it exits.
   const percentages = [...copy.matchAll(/^\s*(\d{1,3}(?:\.\d+)?)%/gm)];
-  if (percentages.length) return `File progress: ${Math.round(Number(percentages[percentages.length - 1][1]))}%`;
-  return copy.includes('Mapping') ? 'Mounting share...' : 'Copying files...';
+  const message = percentages.length ? `File progress: ${Math.round(Number(percentages[percentages.length - 1][1]))}%`
+    : copy.includes('Mapping') ? 'Mounting share...' : 'Copying files...';
+  return { percent: null, message };
 }
 
 /**
@@ -105,14 +132,15 @@ function readWindowsConsoleLogs(emit: ProgressEmitter): void {
     const tail = readTail(path.join(logDir, file), stat.size, 8192);
     if (tail === null) continue;
 
-    const message = windowsCopyActivity(tail);
-    if (!message) {
+    const progress = windowsProgress(tail);
+    if (progress?.percent === 100 && !lastSent.has(uuid)) continue;
+    if (!progress) {
       lastSent.delete(uuid);
       continue;
     }
-    const key = `${stat.size}|${message}`;
+    const key = `${stat.size}|${progress.message}`;
     if (key === lastSent.get(uuid)) continue;
-    emit(uuid, null, message);
+    emit(uuid, progress.percent, progress.message);
     lastSent.set(uuid, key);
   }
   prune(seen);
