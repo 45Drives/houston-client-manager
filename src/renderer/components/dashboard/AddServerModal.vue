@@ -1,5 +1,5 @@
 <template>
-    <Modal :show="show" @clickOutside="close">
+    <Modal :show="show">
         <div class="w-full max-w-md mx-auto bg-default p-5 rounded-xl shadow">
             <!-- Step 1: Choose action -->
             <template v-if="step === 'choose'">
@@ -63,6 +63,7 @@ Use Add Existing for a server someone else set up, one you configured directly i
                     <label class="text-xs font-medium text-gray-500 mb-1 block">Discovered on network</label>
                     <div class="flex flex-wrap gap-1.5">
                         <button v-for="srv in discoveredUnregistered" :key="srv.ip"
+                            :disabled="testing"
                             class="text-xs px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-600 hover:bg-hover transition-colors"
                             :class="host === srv.ip ? 'bg-selected border-primary text-primary' : 'text-default'"
                             @click="selectDiscovered(srv)">
@@ -71,7 +72,7 @@ Use Add Existing for a server someone else set up, one you configured directly i
                     </div>
                 </div>
 
-                <div class="flex flex-col gap-3" data-tour="add-server-form">
+                <fieldset :disabled="testing" class="flex flex-col gap-3 min-w-0" data-tour="add-server-form">
                     <div>
                         <label class="text-xs font-medium text-gray-500 mb-1 block">Host / IP</label>
                         <input v-model="host" type="text"
@@ -89,7 +90,7 @@ Use Add Existing for a server someone else set up, one you configured directly i
                             <label class="text-xs font-medium text-gray-500 mb-1 block">Admin Password</label>
                             <input v-model="password" :type="showPassword ? 'text' : 'password'"
                                 class="w-full p-2 pr-10 input-textlike rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                placeholder="Enter password" :disabled="authMethod === 'key'" />
+                                placeholder="Enter password" />
                             <button type="button" @click="showPassword = !showPassword"
                                 class="absolute right-3 bottom-2 text-muted">
                                 <EyeIcon v-if="!showPassword" class="w-4 h-4" />
@@ -97,6 +98,12 @@ Use Add Existing for a server someone else set up, one you configured directly i
                             </button>
                         </div>
                     </div>
+
+                    <label v-if="accessMode === 'admin'" class="flex items-center gap-2 cursor-pointer text-xs text-default">
+                        <input v-model="reuseAdmin" type="checkbox"
+                            class="rounded border-neutral-400 dark:border-neutral-500 text-blue-500 focus:ring-blue-500" />
+                        Use the admin username and password for Samba
+                    </label>
 
                     <!-- Advanced: SSH Key Auth -->
                     <details v-if="accessMode === 'admin'" class="text-xs">
@@ -106,7 +113,7 @@ Use Add Existing for a server someone else set up, one you configured directly i
                                 <input type="checkbox" :checked="authMethod === 'key'"
                                     @change="authMethod = ($event.target as HTMLInputElement).checked ? 'key' : 'password'"
                                     class="rounded border-neutral-400 dark:border-neutral-500 text-blue-500 focus:ring-blue-500" />
-                                <span class="text-xs text-default">Authenticate with SSH private key instead of password</span>
+                                <span class="text-xs text-default">Use a private key for SSH. Registration still requires the admin password.</span>
                             </label>
                             <div v-if="authMethod === 'key'" class="space-y-2">
                                 <div class="flex items-center gap-2">
@@ -136,20 +143,19 @@ Use Add Existing for a server someone else set up, one you configured directly i
                             class="w-full p-2 input-textlike rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="e.g. storage" />
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div v-if="!usingAdminForSmb" class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="text-xs font-medium text-gray-500 mb-1 block">SMB Username</label>
                             <input v-model="smbUser" type="text"
                                 class="w-full p-2 input-textlike rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 placeholder="backupuser" />
-                            <p v-if="accessMode === 'admin'" class="text-[11px] text-gray-400 mt-0.5">Leave blank if same as admin</p>
                         </div>
                         <div>
                             <label class="text-xs font-medium text-gray-500 mb-1 block">SMB Password</label>
                             <div class="relative">
                                 <input v-model="smbPass" :type="showSmbPassword ? 'text' : 'password'"
                                     class="w-full p-2 pr-10 input-textlike rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                    :placeholder="accessMode === 'admin' ? 'Leave blank if same' : 'Enter password'" />
+                                    placeholder="Enter SMB password" />
                                 <button type="button" @click="showSmbPassword = !showSmbPassword"
                                     class="absolute right-3 top-1/2 -translate-y-1/2 text-muted">
                                     <EyeIcon v-if="!showSmbPassword" class="w-4 h-4" />
@@ -164,15 +170,16 @@ Use Add Existing for a server someone else set up, one you configured directly i
                             class="w-full p-2 input-textlike rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                             placeholder="e.g. Office NAS" />
                     </div>
-                </div>
+                </fieldset>
 
-                <div v-if="error" class="mt-3 text-xs text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded-md">
-                    {{ error }}
+                <div v-if="duplicate || error" role="alert" class="mt-3 text-xs text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded-md break-words">
+                    {{ duplicate || error }}
                 </div>
 
                 <div class="flex justify-between mt-5" data-tour="add-server-submit">
-                    <button class="btn btn-sm btn-outline-shadow h-fit" @click="step = 'choose'; error = ''">Back</button>                    <div class="flex gap-2">
-                        <button class="btn btn-sm btn-outline-shadow h-fit" @click="close">Cancel</button>
+                    <button class="btn btn-sm btn-outline-shadow h-fit" :disabled="testing" @click="step = 'choose'; error = ''">Back</button>
+                    <div class="flex gap-2">
+                        <button class="btn btn-sm btn-outline-shadow h-fit" :disabled="testing" @click="close">Cancel</button>
                         <button class="btn btn-sm btn-primary h-fit" :disabled="!canSubmit || testing"
                             @click="submit">
                             <span v-if="testing" class="flex items-center gap-1.5">
@@ -199,7 +206,7 @@ Use Add Existing for a server someone else set up, one you configured directly i
                     </button>
                 </div>
                 <p class="text-xs text-gray-400 mb-4">
-                    Installing required software and registering the server. This may take a few minutes.
+                    {{ accessMode === 'backup' ? 'Checking access to the Samba share.' : 'Checking server software and registering the app. Only missing or outdated packages need installation.' }}
                 </p>
 
                 <div class="space-y-2 mb-4">
@@ -285,7 +292,9 @@ import type { DiscoveryState, Server } from '../../types'
 import { useServers } from '../../composables/useServers'
 import { useOnboarding } from '../../composables/useOnboarding'
 import { useTourManager, type TourStep } from '../../composables/useTourManager'
-import { isRedundantDetail } from '../../../shared/setupProgress'
+import { isRedundantDetail, setupPhaseHeadline } from '../../../shared/setupProgress'
+import { describeConnectionError } from '../../../shared/connectionErrors'
+import { duplicateLogin } from '../../../shared/duplicateLogin'
 
 const emit = defineEmits<{
     'go-setup': []
@@ -294,7 +303,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const discoveryState = inject<DiscoveryState>(discoveryStateInjectionKey)!
-const { addServer, refresh } = useServers()
+const { addServer, savedServers } = useServers()
 
 const show = ref(false)
 const step = ref<'choose' | 'form' | 'configuring' | 'share-missing'>('choose')
@@ -311,6 +320,12 @@ const sshPassphrase = ref('')
 const shareName = ref('')
 const smbUser = ref('')
 const smbPass = ref('')
+const reuseAdmin = ref(false)
+const usingAdminForSmb = computed(() => accessMode.value === 'admin' && reuseAdmin.value)
+const duplicate = computed(() => duplicateLogin(
+    host.value, accessMode.value === 'admin' ? username.value : smbUser.value,
+    savedServers.value, discoveryState.servers,
+))
 const nickname = ref('')
 const showPassword = ref(false)
 const showSmbPassword = ref(false)
@@ -351,6 +366,9 @@ function toggleLogs() {
 
 function handleSetupProgress(_e: unknown, p: SetupProgress) {
     if (!p || p.host !== host.value.trim()) return
+    if (p.step === 'packages' || p.step === 'bootstrap') {
+        progressSteps.value[0].label = setupPhaseHeadline(p.step) ?? progressSteps.value[0].label
+    }
     currentActivity.value = p.label
     setupLogs.value.push(p.line)
     if (setupLogs.value.length > 1000) setupLogs.value.splice(0, setupLogs.value.length - 1000)
@@ -369,11 +387,10 @@ function stopListeningForProgress() {
 onBeforeUnmount(stopListeningForProgress)
 
 const canSubmit = computed(() => {
-    if (!host.value.trim() || !shareName.value.trim()) return false
-    if (accessMode.value === 'backup') return !!smbUser.value.trim() && !!smbPass.value
-    if (!username.value.trim()) return false
-    if (authMethod.value === 'key') return !!sshKeyPath.value
-    return !!password.value
+    if (duplicate.value || !host.value.trim() || !shareName.value.trim()) return false
+    if (!usingAdminForSmb.value && (!smbUser.value.trim() || !smbPass.value)) return false
+    if (accessMode.value === 'backup') return true
+    return !!username.value.trim() && !!password.value && (authMethod.value !== 'key' || !!sshKeyPath.value)
 })
 
 // Show discovered servers not already saved. Discovery re-emits its whole list on
@@ -418,11 +435,19 @@ async function submit() {
         })
 
         if (!result?.success) {
-            error.value = result?.error || 'Could not connect to server. Check the host, username, and password.'
+            const failure = describeConnectionError(result?.error, host.value)
+            error.value = failure.kind === 'auth'
+                ? 'Sign-in failed. Check the admin username and password or SSH key.'
+                : result?.error || 'Could not connect to server. Check the host, username, and password.'
+            return
+        }
+        if (!result.isAdmin) {
+            error.value = 'Could not verify administrator access. Use root or an account with sudo access.'
             return
         }
 
         // SSH succeeded — move to configuring step
+        if (!canSubmit.value) return
         testing.value = false
         await runServerSetup()
     } catch (e: any) {
@@ -439,7 +464,7 @@ async function runServerSetup() {
     currentActivity.value = ''
     listenForProgress()
     progressSteps.value = [
-        { label: 'Checking & installing server dependencies…', status: 'active' },
+        { label: 'Checking server dependencies…', status: 'active' },
         { label: 'Waiting for server API to become available…', status: 'pending' },
         { label: 'Registering application on server…', status: 'pending' },
         { label: 'Validating Samba share credentials…', status: 'pending' },
@@ -451,8 +476,8 @@ async function runServerSetup() {
     const p = password.value
     const share = shareName.value.trim()
     const name = nickname.value.trim() || h
-    const resolvedSmbUser = smbUser.value.trim() || u
-    const resolvedSmbPass = smbPass.value || p
+    const resolvedSmbUser = usingAdminForSmb.value ? u : smbUser.value.trim()
+    const resolvedSmbPass = usingAdminForSmb.value ? p : smbPass.value
 
     try {
         // Step 1: Install server dependencies (SSH bootstrap)
@@ -473,6 +498,10 @@ async function runServerSetup() {
             showLogs.value = true
             return
         }
+        progressSteps.value[0].label = installResult.skipped
+            ? 'Server dependencies already installed and up to date'
+            : 'Server software setup complete'
+        currentActivity.value = ''
         setStepStatus(0, 'done')
 
         // Step 2: Wait for broadcaster API to become available
@@ -528,6 +557,7 @@ async function runServerSetup() {
         setStepStatus(4, 'active')
 
         const saved = await addServer({
+            rejectDuplicate: true,
             host: h,
             shareName: share,
             username: u,
@@ -570,8 +600,8 @@ async function runServerSetup() {
 }
 
 function retrySetup() {
-    if (accessMode.value === 'backup') runBackupOnlySetup()
-    else runServerSetup()
+    backToForm()
+    submit()
 }
 
 function backToForm() {
@@ -600,7 +630,6 @@ async function runBackupOnlySetup() {
     const user = smbUser.value.trim()
 
     try {
-        let shareMissing = false
         const smbResult = await window.electron.ipcRenderer.invoke('backup:validate-smb-credentials', {
             host: h,
             share,
@@ -609,9 +638,9 @@ async function runBackupOnlySetup() {
         })
         if (!smbResult?.valid) {
             if (smbResult?.reason === 'share') {
-                shareMissing = true
-                progressSteps.value[0].label = `Share "${share}" does not exist on this server`
-                setStepStatus(0, 'warning')
+                setStepStatus(0, 'error')
+                error.value = `The share "${share}" was not found on ${h}. Ask whoever administers this server to create it, then try again.`
+                return
             } else {
                 setStepStatus(0, 'error')
                 error.value = smbResult?.error || `Could not connect to share "${share}". Check the share name, username, and password.`
@@ -623,6 +652,7 @@ async function runBackupOnlySetup() {
 
         setStepStatus(1, 'active')
         const saved = await addServer({
+            rejectDuplicate: true,
             host: h,
             shareName: share,
             username: user,
@@ -636,13 +666,6 @@ async function runBackupOnlySetup() {
         setStepStatus(1, 'done')
         savedServerId.value = saved?.id ?? ''
         emit('added')
-
-        if (shareMissing) {
-            // No admin access here, so there is nothing this user can do to fix it.
-            setStepStatus(0, 'error')
-            error.value = `The share "${share}" was not found on ${h}. Ask whoever administers this server to create it, then try again.`
-            return
-        }
 
         setTimeout(() => close(), 1200)
     } catch (e: any) {
@@ -659,6 +682,7 @@ function goCreateShare() {
 }
 
 function open() {
+    reuseAdmin.value = false
     step.value = 'choose'
     host.value = ''
     username.value = 'root'
@@ -683,6 +707,7 @@ function open() {
 }
 
 function openForServer(srv: { ip: string; name?: string; shareName?: string }) {
+    reuseAdmin.value = false
     step.value = 'form'
     host.value = srv.ip
     username.value = 'root'
@@ -728,7 +753,7 @@ const addServerTourSteps: TourStep[] = [
     },
     {
         target: '[data-tour="add-server-form"]',
-        message: 'An existing server needs two sets of credentials: the admin login this app uses over SSH to read status and manage the server, and the Samba share details your desktop uses to reach the files.\n\nLeave the SMB fields blank to reuse the admin login. A nickname is optional but makes the server easier to spot in lists.\n\nA backup-only connection asks for the share details alone, and the server is marked Backup only in your lists.',
+        message: 'Enter the admin login for server management and the SMB username and password for file access. If both logins match, check “Use the admin username and password for Samba”.\n\nA backup-only connection asks for the share details alone.',
         onEnter: () => { step.value = 'form' },
     },
     {

@@ -147,7 +147,7 @@ export async function installServerDepsRemotely({
                 result.houstonBelowMinimum.length === 0
             ) {
                 send("done", "All required dependencies are already installed and up to date. Skipping bootstrap.");
-                return { success: true, reboot: false };
+                return { success: true, reboot: false, skipped: true };
             }
 
             if (result.houstonBelowMinimum.length > 0) {

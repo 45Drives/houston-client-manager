@@ -34,7 +34,8 @@ if (process.env.ELECTRON_USER_DATA_DIR) {
 
 import { createLogger, format } from 'winston';
 import { initAutoUpdates } from './updates';
-import { storageWizardVersionHeaders, updateRequiredMessage } from './backup/broadcasterApi';
+import { storageWizardVersionHeaders, registrationError } from './backup/broadcasterApi';
+import { duplicateLogin } from '../shared/duplicateLogin';
 
 // ---------------------------------------------------------------------------
 // Log scrubbing — prevent passwords/secrets from leaking into log files
@@ -576,7 +577,7 @@ function createWindow() {
       if (!res.success) {
         return { success: false, error: res.error, logs };
       }
-      return { success: true, reboot: res.reboot, logs };
+      return { success: true, reboot: res.reboot, skipped: res.skipped === true, logs };
     } catch (err: any) {
       jsonLogger.error({ event: 'setup-existing-server_error', host, error: String(err) });
       return { success: false, error: err?.message || String(err), logs };
@@ -620,10 +621,12 @@ function createWindow() {
       });
       if (!loginRes.ok) {
         const body = await loginRes.json().catch(() => ({}));
-        const updateRequired = updateRequiredMessage(loginRes.status, body);
-        return { success: false, error: updateRequired || body?.error || `Login failed (HTTP ${loginRes.status})` };
+        return { success: false, error: registrationError('Login', loginRes.status, body) };
       }
       const { token } = await loginRes.json();
+      if (typeof token !== 'string' || !token.trim()) {
+        return { success: false, error: 'The server did not complete sign-in. Check the admin account and try again.' };
+      }
 
       // Register the storage-wizard app
       const regRes = await fetch(`http://${safeHost}:9095/api/register-app`, {
@@ -637,7 +640,7 @@ function createWindow() {
       });
       if (!regRes.ok) {
         const body = await regRes.json().catch(() => ({}));
-        return { success: false, error: body?.error || `Registration failed (HTTP ${regRes.status})` };
+        return { success: false, error: registrationError('Registration', regRes.status, body) };
       }
 
       // Write setup log on the server so discovery sees it as "complete"
@@ -1432,9 +1435,13 @@ app.whenReady().then(() => {
     return getCredentialManager().listAllServers();
   });
 
-  ipcMain.handle('servers:add', (event, p: { host: string; shareName: string; username: string; password: string; hostname?: string; smbUser?: string; smbPass?: string; sshKeyPath?: string; sshPassphrase?: string; name?: string; favorite?: boolean; setupComplete?: boolean }) => {
+  ipcMain.handle('servers:add', (event, p: { host: string; shareName: string; username: string; password: string; hostname?: string; smbUser?: string; smbPass?: string; sshKeyPath?: string; sshPassphrase?: string; name?: string; favorite?: boolean; setupComplete?: boolean; rejectDuplicate?: boolean }) => {
     assertMainWindowSender(event);
     const safeHost = assertSafeHost(p.host);
+    if (p.rejectDuplicate) {
+      const duplicate = duplicateLogin(safeHost, p.username, getCredentialManager().listAllServers(), discoveredServers);
+      if (duplicate) throw new Error(duplicate);
+    }
 
     // Cross-reference discovery to fill in hostname↔IP before dedup check
     const discovered = discoveredServers.find(s =>

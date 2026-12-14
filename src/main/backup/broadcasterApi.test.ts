@@ -9,7 +9,7 @@ vi.mock('electron', () => ({ app: { getPath: () => '/unused' } }));
 vi.mock('@45drives/houston-common-lib', () => ({}));
 import {
   bashEventSnippet, bashEventSnippetMac, batchEventSnippet,
-  getToken, removeBackupConfig, reportAuditEvent, requestToken,
+  getToken, registrationError, removeBackupConfig, reportAuditEvent, requestToken,
 } from './broadcasterApi';
 
 const directories: string[] = [];
@@ -23,6 +23,13 @@ afterEach(() => {
 });
 
 describe('broadcaster login intent', () => {
+  it('gives admin guidance for rejected registrations without hiding specific access errors', () => {
+    expect(registrationError('Registration', 401, { error: 'session_expired' })).toContain('administrator access');
+    expect(registrationError('Login', 401, { error: 'Invalid credentials' })).toContain('admin username and password');
+    expect(registrationError('Login', 401, { error: 'mfa_required', message: 'Two-step sign-in required.' }))
+      .toBe('Two-step sign-in required.');
+  });
+
   it('keeps backup logins unchanged and identifies interactive staff logins', async () => {
     const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ token: 'fixture-token' })));
     vi.stubGlobal('fetch', fetch);

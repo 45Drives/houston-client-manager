@@ -183,6 +183,7 @@ export function useServers() {
   // ── Mutations ──────────────────────────────────────────────────────────
 
   async function addServer(opts: {
+    rejectDuplicate?: boolean
     host: string
     shareName: string
     username: string

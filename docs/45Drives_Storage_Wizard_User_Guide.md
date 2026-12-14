@@ -297,6 +297,10 @@ Two buttons sit in the card header:
 ![Add Server — choosing how to add](images/add-server-choose.png)
 <!-- SCREENSHOT: The Add Server modal on its first step showing all three options stacked — Set Up New Server, Add Existing Backup Server, and Connect for Backup Only — each with its icon and subtitle. -->
 
+For **Add Existing Backup Server**, use an administrator account. Enter the SMB username and password separately, or select **Use the admin username and password for Samba** if both logins match. An SSH key replaces the password for SSH only; app registration still needs the admin password.
+
+The wizard checks dependencies each time and skips installation when they are current. Clicking outside the wizard keeps it open. To change a saved username/server combination, use **Manage Connections** instead of adding it again.
+
 ![Saved Servers card](images/dashboard-saved-servers.png)
 <!-- SCREENSHOT: The Saved Servers card with two or three servers listed (status dot, name, favourite star, username@host subtitle), the Manage Connections and + Add buttons in the header, and one row hovered so its gear icon is visible. -->
 

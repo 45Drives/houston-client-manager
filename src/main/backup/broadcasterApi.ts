@@ -44,6 +44,20 @@ export function updateRequiredMessage(status: number, body: any): string | null 
 
 export type TokenResult = { token: string | null; updateRequired?: string };
 
+export function registrationError(
+  phase: 'Login' | 'Registration', status: number, body: { error?: string; message?: string } | null,
+): string {
+  const update = updateRequiredMessage(status, body);
+  if (update) return update;
+  if (body?.error === 'session_expired') {
+    return 'The server rejected the session. Check the admin username, password and administrator access, then retry.';
+  }
+  if (phase === 'Login' && status === 401 && (!body?.error || body.error === 'Invalid credentials')) {
+    return 'Server sign-in failed. Check the admin username and password.';
+  }
+  return body?.message || body?.error || `${phase} failed (HTTP ${status})`;
+}
+
 /** Authenticate with the broadcaster; reports when the server requires a newer Storage Wizard. */
 export async function requestToken(
   host: string, username: string, password: string, intent: 'backup' | 'staff' = 'backup',
