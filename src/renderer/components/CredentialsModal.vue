@@ -137,14 +137,3 @@ function cancel() {
 // Export open method to parent component
 defineExpose({ open });
 </script>
-
-<style scoped>
-.input {
-    @apply border border-default rounded px-3 py-2 text-base;
-}
-
-.text-label {
-    @apply text-sm font-medium text-gray-600 dark:text-gray-300 mb-1;
-}
-</style>
-  
