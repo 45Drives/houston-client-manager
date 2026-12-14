@@ -47,6 +47,12 @@
   --ui-surface-tint-dark: color-mix(in srgb, var(--btn-primary-bg) 14%, #081018);
 }
 
+/* Houston notification cards are teleported to the document body. */
+[aria-live="assertive"] > .space-y-content > .bg-default {
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 0.5rem;
+}
+
 /* === Success button === */
 .btn-success {
   background-color: var(--btn-success-bg) !important;
