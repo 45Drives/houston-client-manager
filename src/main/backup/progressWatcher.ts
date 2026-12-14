@@ -63,6 +63,17 @@ function readJsonProgress(dir: string, emit: ProgressEmitter): void {
   prune(seen);
 }
 
+// Robocopy reports individual files, including multiple interleaved files under /MT.
+// Only a completed run may send a numeric 100 to the renderer.
+export function windowsCopyActivity(tail: string): string | null {
+  const latest = tail.split('[INFO] Backup task finished').pop()!.trim();
+  if (!latest) return null;
+  const copy = latest.slice(Math.max(0, latest.lastIndexOf('[INFO] Running robocopy')));
+  const percentages = [...copy.matchAll(/^\s*(\d{1,3}(?:\.\d+)?)%/gm)];
+  if (percentages.length) return `File progress: ${Math.round(Number(percentages[percentages.length - 1][1]))}%`;
+  return copy.includes('Mapping') ? 'Mounting share...' : 'Copying files...';
+}
+
 /**
  * robocopy has no progress-file equivalent, but the action script already self-captures its
  * console output, so that file is both the progress source and the liveness signal.
@@ -94,31 +105,20 @@ function readWindowsConsoleLogs(emit: ProgressEmitter): void {
     const tail = readTail(path.join(logDir, file), stat.size, 8192);
     if (tail === null) continue;
 
-    const percentMatches = [...tail.matchAll(/(\d+(?:\.\d+)?)%/g)];
-    let percent: number | null = null;
-    let message = 'Copying files...';
-
-    if (percentMatches.length > 0) {
-      percent = Math.round(parseFloat(percentMatches[percentMatches.length - 1][1]));
-    } else if (tail.includes('Mapping')) {
-      message = 'Mounting share...';
-    } else {
-      // /MT suppresses robocopy's percentage lines, so fall back to counting copied files.
-      const copied = tail.split('\n').filter(
-        l => /^[\t ]+(New File|Newer|Older|Same|Changed|modified|new file|\*EXTRA File)\b/i.test(l)
-      ).length;
-      if (copied > 0) message = `Copied ${copied} files...`;
+    const message = windowsCopyActivity(tail);
+    if (!message) {
+      lastSent.delete(uuid);
+      continue;
     }
-
-    const key = `${percent}|${message}`;
+    const key = `${stat.size}|${message}`;
     if (key === lastSent.get(uuid)) continue;
-    emit(uuid, percent, message);
+    emit(uuid, null, message);
     lastSent.set(uuid, key);
   }
   prune(seen);
 }
 
-function readTail(file: string, size: number, bytes: number): string | null {
+export function readTail(file: string, size: number, bytes: number): string | null {
   const start = Math.max(0, size - bytes);
   const buf = Buffer.alloc(size - start);
   let fd: number | null = null;

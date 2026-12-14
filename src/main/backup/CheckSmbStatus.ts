@@ -5,13 +5,13 @@ import * as osDir from 'os';
 import * as path from 'path';
 import { BackUpTask } from '@45drives/houston-common-lib';
 import { MAC_CRED_DIR } from './macDaemon';
+import { existingWindowsCredentialFile } from './windowsPaths';
 
 export async function checkBackupTaskStatus(task: BackUpTask): Promise<BackUpTask['status']> {
     const os = getOS();
     const smbHost = task.host!;
     const smbShare = task.share!;
     const targetPath = task.target!;
-    const homeDir = osDir.homedir();
 
     const safe = (s: string) => s.replace(/[^A-Za-z0-9_.-]/g, '_');
     const smbUser = task.smb_user || '';
@@ -36,9 +36,7 @@ export async function checkBackupTaskStatus(task: BackUpTask): Promise<BackUpTas
 
     const credPath =
         os === 'win'
-            ? path.join(
-                process.env.LOCALAPPDATA || path.join(homeDir, 'AppData', 'Local'),
-                'houston-backups', 'credentials', `${credKey}.cred`)
+            ? existingWindowsCredentialFile(smbHost, smbShare, smbUser)
             : `/etc/samba/houston-credentials/${credKey}.cred`;
 
     if (os !== 'mac' && !fs.existsSync(credPath)) {

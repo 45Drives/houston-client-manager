@@ -28,11 +28,18 @@ export default async function fetchBackupsFromServer(data: FetchBackupsData, mai
 
   try {
     const raw = await fsAsync.readFile(backupEventsPath, 'utf-8');
-    backupEvents = raw
-      .split('\n')
-      .map(line => line.trim())
-      .filter(Boolean)
-      .map(line => JSON.parse(line));
+    // Older Windows scripts wrote unescaped paths. One bad line must not hide later runs.
+    let malformed = 0;
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        backupEvents.push(JSON.parse(line));
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        malformed++;
+      }
+    }
+    if (malformed) console.warn(`Skipped ${malformed} malformed backup event(s) in ${backupEventsPath}`);
 
     console.debug("[DEBUG] loaded backupEvents:", backupEvents);
     

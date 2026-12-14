@@ -16,6 +16,7 @@ import type { IPCHandlerContext } from './types';
 import { getCredentialManager } from '../credentialManager';
 import { startBackupProgressWatcher, clearTaskProgress } from '../backup/progressWatcher';
 import { isSafeUuid } from '../backup/runRegistry';
+import { windowsScriptsDir } from '../backup/windowsPaths';
 import { resolveMacShareRoot } from '../backup/macDaemon';
 import { loadSettings, saveSettings, type RestoreHistoryEntry } from '../settingsStore';
 import { removeBackupConfig, syncBackupConfig, getClientId } from '../backup/broadcasterApi';
@@ -416,8 +417,7 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
         let scriptPath: string;
 
         if (os === 'win') {
-          const USER_LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local');
-          scriptPath = path.join(USER_LOCALAPPDATA, 'houston-backups', 'scripts', `Houston_Backup_Task_${task.uuid}.bat`);
+          scriptPath = path.join(windowsScriptsDir, `Houston_Backup_Task_${task.uuid}.bat`);
         } else if (os === 'mac') {
           scriptPath = `/Library/Application Support/Houston/scripts/houston-backup-task-${task.uuid}.sh`;
         } else {
@@ -495,9 +495,6 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
 
         const result = await backupManager.runNow(task, onProgress);
 
-        // Signal completion
-        if (!cancelledUuids.has(task.uuid)) onProgress(100, 'Complete');
-
         // Check stdout/stderr for actual failure indicators even if exit code was "non-fatal"
         const output = `${result.stdout}\n${result.stderr}`;
         const hasMountError = /mount error\(\d+\)/i.test(output);
@@ -526,6 +523,7 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
         } else if (cancelledUuids.has(task.uuid)) {
           ctx.jsonLogger.info({ event: 'runBackUpTaskNow_cancelled', taskUuid: task.uuid });
         } else {
+          onProgress(100, 'Complete');
           ctx.jsonLogger.info({ event: 'runBackUpTaskNow_success', taskUuid: task.uuid, stderr: result.stderr || null });
           ctx.notify(`Backup task "${task.description}" completed successfully.`);
         }
@@ -770,12 +768,19 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
         }
       }
 
+      // A large file can keep Robocopy busy without console output for several minutes.
+      const schedulerRunning = new Set<string>();
       // Filter out UUIDs whose tasks no longer exist (deleted tasks)
       if (startedUuids.size > 0) {
         const backupManager = ctx.getBackUpManager();
         if (backupManager) {
           try {
             const existingTasks = await backupManager.queryTasks();
+            for (const task of existingTasks) {
+              if (!('windowsRunning' in task)) continue;
+              if (task.windowsRunning === true) schedulerRunning.add(task.uuid);
+              else if (task.windowsRunning === false) startedUuids.delete(task.uuid);
+            }
             const existingUuids = new Set(existingTasks.map(t => t.uuid));
             for (const uuid of startedUuids.keys()) {
               if (!existingUuids.has(uuid)) {
@@ -802,10 +807,10 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
           }
         }
       } else if (startedUuids.size > 0) {
-        // No pgrep on Windows. The action script self-captures its console output, so a log
-        // that has stopped growing is the equivalent signal that the run is gone.
+        // Fall back to console freshness only if Task Scheduler could not confirm the run.
         const consoleDir = path.join(app.getPath('userData'), 'logs');
         for (const uuid of [...startedUuids.keys()]) {
+          if (schedulerRunning.has(uuid)) continue;
           try {
             const stat = fs.statSync(path.join(consoleDir, `Houston_Backup_Task_${uuid}.console.log`));
             if (now - stat.mtimeMs > WIN_RUNNING_STALE_MS) startedUuids.delete(uuid);

@@ -4,18 +4,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir() } }));
-vi.mock('../main', () => ({ jsonLogger: { warn: vi.fn() } }));
+vi.mock('electron', () => ({ app: { getPath: () => process.env.ELECTRON_USER_DATA_DIR || os.tmpdir() } }));
+vi.mock('../main', () => ({ jsonLogger: { warn: vi.fn(), info: vi.fn() } }));
 vi.mock('../credentialManager', () => ({ getCredentialManager: vi.fn() }));
 vi.mock('./broadcasterApi', () => ({ batchEventSnippet: () => '' }));
 vi.mock('../utils', async importOriginal => ({
   ...await importOriginal<typeof import('../utils')>(),
-  getMountSmbScript: () => 'mount_smb.bat',
+  getAssetSync: () => process.env.NODE_ENV === 'development' ? 'build/main/static/mount_smb.bat' : 'resources/static/mount_smb.bat',
 }));
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wizard-schedule-'));
 vi.stubEnv('LOCALAPPDATA', directory);
 const { BackUpManagerWin } = await import('./BackUpManagerWin');
+const { windowsCopyActivity } = await import('./progressWatcher');
 vi.unstubAllEnvs();
 const bat = path.join(directory, 'houston-backups', 'scripts', 'Houston_Backup_Task_12345678.bat');
 const original = String.raw`:: uuid        = 12345678
@@ -30,6 +31,7 @@ const original = String.raw`:: uuid        = 12345678
 class Scheduler extends BackUpManagerWin {
   scripts: string[] = [];
   logonType = 'S4U';
+  state = 'Ready';
   failure = '';
   updateEnv?: Record<string, string>;
 
@@ -37,6 +39,7 @@ class Scheduler extends BackUpManagerWin {
     if (name === 'query_tasks') {
       return { stderr: '', stdout: JSON.stringify({
         WindowsLogonType: this.logonType,
+        State: this.state,
         Actions: [{ CimInstanceProperties: [{ Name: 'Arguments', Value: `/C "${bat}"` }] }],
         Triggers: [{ CimInstanceProperties: { StartBoundary: '2026-12-14T12:00:00' } }],
       }) };
@@ -58,6 +61,68 @@ async function edit(manager: Scheduler) {
 }
 
 afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+it('labels Robocopy percentages as file activity, never overall completion', () => {
+  expect(windowsCopyActivity('99.0%\r100%\r65.1%\r')).toBe('File progress: 65%');
+  expect(windowsCopyActivity('100%\r')).toBe('File progress: 100%');
+  expect(windowsCopyActivity('100%\r\n[INFO] Backup task finished\r\n')).toBeNull();
+  expect(windowsCopyActivity('99%\r\n[INFO] Backup task finished\r\n[INFO] Running robocopy ...')).toBe('Copying files...');
+});
+
+it('writes parseable start and end events when upgrading an existing Windows task', async () => {
+  const manager = new Scheduler();
+  await edit(manager);
+  expect(await manager.refreshAllTaskScripts()).toBe(1);
+  const script = fs.readFileSync(bat, 'utf8');
+  const events = script.split(/\r?\n/).filter(line => line.startsWith('>> "%EVENT_LOG%" echo '))
+    .map(line => JSON.parse(line.slice(line.indexOf('{')).replace(/\^(.)/g, '$1')));
+  expect(events.map(event => event.event)).toEqual(['backup_start', 'backup_end']);
+  for (const event of events) {
+    expect(event.source).toBe(String.raw`C:\Users\tester\Icons`);
+    expect(event.target).toBe(String.raw`fixture\desktop\Users\tester\Icons`);
+  }
+});
+
+it('prefers the scheduled per-user credential over an older ProgramData file', async () => {
+  const { existingWindowsCredentialFile } = await import('./windowsPaths');
+  const legacyRoot = path.join(directory, 'legacy');
+  vi.stubEnv('ProgramData', legacyRoot);
+  try {
+    const legacy = path.join(legacyRoot, 'houston-backups', 'credentials', 'nas_my share_user.cred');
+    const current = path.join(directory, 'houston-backups', 'credentials', 'nas_my_share_user.cred');
+    fs.mkdirSync(path.dirname(legacy), { recursive: true });
+    fs.writeFileSync(legacy, '');
+    expect(existingWindowsCredentialFile('nas', 'my share', 'user')).toBe(legacy);
+    fs.mkdirSync(path.dirname(current), { recursive: true });
+    fs.writeFileSync(current, '');
+    expect(existingWindowsCredentialFile('nas', 'my share', 'user')).toBe(current);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('refreshes a shared task when switching builds without rewriting a running script', async () => {
+  const manager = new Scheduler();
+  await edit(manager);
+  try {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('ELECTRON_USER_DATA_DIR', path.join(directory, 'dev-profile'));
+    expect(await manager.refreshAllTaskScripts()).toBe(1);
+    expect(fs.readFileSync(bat, 'utf8')).toContain('build/main/static/mount_smb.bat');
+    expect(await manager.refreshAllTaskScripts()).toBe(0);
+    vi.stubEnv('ELECTRON_USER_DATA_DIR', path.join(directory, 'installed-profile'));
+    expect(await manager.refreshAllTaskScripts()).toBe(1);
+    expect(fs.readFileSync(bat, 'utf8')).toContain('installed-profile');
+    vi.stubEnv('NODE_ENV', 'production');
+    manager.state = 'Running';
+    expect(await manager.refreshAllTaskScripts()).toBe(0);
+    manager.state = 'Ready';
+    expect(await manager.refreshAllTaskScripts()).toBe(1);
+    expect(fs.readFileSync(bat, 'utf8')).toContain('resources/static/mount_smb.bat');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 it('keeps the registered trigger and Windows sign-in untouched on a rename', async () => {
   const manager = new Scheduler();

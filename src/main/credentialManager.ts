@@ -44,6 +44,7 @@
  */
 
 import { app } from 'electron';
+import { existingWindowsCredentialFile, windowsCredentialFile, windowsCredentialsDir } from './backup/windowsPaths';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -1094,7 +1095,7 @@ export class CredentialManager {
       case 'linux':
         return path.join('/etc/samba/houston-credentials', name);
       case 'win32':
-        return path.join(process.env.ProgramData || 'C:\\ProgramData', 'houston-backups', 'credentials', name);
+        return existingWindowsCredentialFile(host, share, username);
       case 'darwin':
         return path.join(os.homedir(), 'Library', 'Application Support', '45Drives', 'Houston', 'credentials', name);
       default:
@@ -1144,12 +1145,8 @@ chmod 600 ${shellQuote(credFile)}
   }
 
   private exportWindowsCredFile(cred: PlaintextCredential): void {
-    const credDir = path.join(
-      process.env.ProgramData || 'C:\\ProgramData',
-      'houston-backups', 'credentials'
-    );
-    if (!fs.existsSync(credDir)) fs.mkdirSync(credDir, { recursive: true });
-    const credFile = path.join(credDir, `${cred.host}_${cred.share}_${cred.username}.cred`);
+    fs.mkdirSync(windowsCredentialsDir, { recursive: true });
+    const credFile = windowsCredentialFile(cred.host, cred.share, cred.username);
     fs.writeFileSync(credFile, `username=${cred.username}\npassword=${cred.password}\n`, { mode: 0o600 });
   }
 

@@ -5,6 +5,7 @@ import { exec, execFile } from 'child_process';
 import { getAsset, extractJsonFromOutput } from './utils';
 import { assertSafeHost, assertSafeShare, assertSafeUsername } from './security';
 import { getCredentialManager } from './credentialManager';
+import { existingWindowsCredentialFile } from './backup/windowsPaths';
 
 async function mountSambaClient(smb_host: string, smb_share: string, smb_user: string, smb_pass: string, mainWindow: BrowserWindow, uiMode: "popup" | "silent" = "silent"): Promise<string> {
 
@@ -49,7 +50,7 @@ async function mountSambaClientWin(
   return new Promise((resolve, reject) => {
     getAsset("static", "mount_smb.bat").then(batpath => {
       //  Path to .cred file (keyed by host+share+user)
-      const credFile = `C:\\ProgramData\\houston-backups\\credentials\\${smb_host}_${smb_share}_${smb_user}.cred`;
+      const credFile = existingWindowsCredentialFile(smb_host, smb_share, smb_user);
       console.debug("[DEBUG - mountSMBWin] script path being used:", batpath);
       //  Construct argument list
       const args = [

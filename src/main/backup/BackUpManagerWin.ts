@@ -1,7 +1,9 @@
 import { jsonLogger } from '../main';
 import { BackUpManager, BackupProgressCallback, CancelResult } from "./types";
 import { BackUpTask, TaskSchedule } from "@45drives/houston-common-lib";
-import { formatDateForTask, getAppPath, getMountSmbScript, getSmbTargetFromSmbTarget } from "../utils";
+import { formatDateForTask, getAssetSync, getSmbTargetFromSmbTarget } from "../utils";
+import { readTail, windowsCopyActivity } from './progressWatcher';
+import { windowsCredentialFile, windowsCredentialsDir as CREDS_DIR, windowsScriptsDir as SCRIPTS_DIR } from './windowsPaths';
 import sudo from 'sudo-prompt';
 import path from "path";
 import { app } from 'electron';
@@ -14,15 +16,9 @@ import { syncBackupConfig, getClientId, batchEventSnippet } from './broadcasterA
 import { isSafeUuid } from './runRegistry';
 
 const TASK_ID = "Houston_Backup_Task";
-const logPath = path.join(app.getPath('userData'), 'logs');
-
-/* Per-user storage to avoid admin prompts for file IO.
-* Scripts & creds live under %LOCALAPPDATA%\houston-backups\...
-* Logs stay under app.getPath('userData') as before. */
-const USER_LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-const HOUSTON_USER_DIR = path.join(USER_LOCALAPPDATA, 'houston-backups');
-const SCRIPTS_DIR = path.join(HOUSTON_USER_DIR, 'scripts');
-const CREDS_DIR = path.join(HOUSTON_USER_DIR, 'credentials');
+function taskLogDir() {
+  return path.join(app.getPath('userData'), 'logs');
+}
 
 /* Registration runs elevated, where $env:USERNAME is whichever admin answered the UAC
  * prompt rather than the person whose files are being backed up. Capture the real
@@ -35,7 +31,7 @@ const WIN_PASS_ENV = 'HOUSTON_WIN_ACCOUNT_PASSWORD';
 
 /* buildActionBat only runs when a task is scheduled, so fixes to the generated
  * script never reach tasks that already exist. Bump on every script change. */
-const ACTION_BAT_VERSION = 6;
+const ACTION_BAT_VERSION = 7;
 
 /* Task Scheduler reports a task it was told to stop as 0x41306 ("task terminated"). It is
  * an error code, but not a backup failure, so it is mapped separately below. */
@@ -50,7 +46,7 @@ const cancelledRuns = new Set<string>();
  * already. Interactive-token logon is deliberately not an option — it would stop the
  * backup as soon as the user signed out. */
 type LogonMode = 'password' | 's4u';
-type WindowsBackupTask = BackUpTask & { windowsPasswordRequired?: boolean };
+type WindowsBackupTask = BackUpTask & { windowsPasswordRequired?: boolean; windowsRunning?: boolean };
 
 interface TaskData {
   source?: string;
@@ -128,18 +124,16 @@ export class BackUpManagerWin implements BackUpManager {
     const share = task.share || task.target.split(":")[1].split("/")[0];
     const host = task.host || task.target.split(':')[0];
     const user = task.smb_user || '';
-    const safe = (s: string) => s.replace(/[^A-Za-z0-9_.-]/g, '_');
-    const key = `${safe(host)}_${safe(share)}_${safe(user)}`;
     return {
       bat: path.join(SCRIPTS_DIR, `Houston_Backup_Task_${task.uuid}.bat`),
-      log: path.join(logPath, `backup_task_${task.uuid}.log`), // logs under userData
-      cred: path.join(CREDS_DIR, `${key}.cred`),
+      log: path.join(taskLogDir(), `backup_task_${task.uuid}.log`), // logs under userData
+      cred: windowsCredentialFile(host, share, user),
       share
     };
   }
 
   
-  queryTasks(): Promise<BackUpTask[]> {
+  queryTasks(): Promise<WindowsBackupTask[]> {
     /* Task Scheduler normalises the principal of an S4U task to a SID, so a
      * name-only comparison silently matches nothing. Compare against both. */
     const powerShellScript = `
@@ -200,6 +194,7 @@ export class BackUpManagerWin implements BackUpManager {
             }
 
             const backUpTask: WindowsBackupTask = {
+              windowsRunning: task.State == null ? undefined : /^(4|Running|2|Queued)$/i.test(task.State),
               windowsPasswordRequired: /^(1|Password)$/i.test(task.WindowsLogonType),
               uuid: actionDetails.uuid!,
               description: actionDetails.description!,
@@ -239,11 +234,16 @@ export class BackUpManagerWin implements BackUpManager {
 
   /* Task Scheduler runs whatever .bat is on disk, so rewriting a stale one here
    * also repairs the task's future scheduled runs, not just this manual one. */
-  private refreshActionBat(task: BackUpTask): boolean {
+  private refreshActionBat(task: WindowsBackupTask): boolean {
+    if (task.windowsRunning) return false;
     const batPath = this.scriptPath(task.uuid);
     let existing: string;
     try { existing = fs.readFileSync(batPath, 'utf8'); } catch { return false; }
-    if (existing.includes(`:: SCRIPT_VER  = ${ACTION_BAT_VERSION}`)) return false;
+    const mount = getAssetSync('static', 'mount_smb.bat');
+    const eventLog = path.join(taskLogDir(), '45drives_backup_events.json');
+    if (existing.includes(`:: SCRIPT_VER  = ${ACTION_BAT_VERSION}`) &&
+        existing.includes(`set "MOUNTBAT=${mount}"`) &&
+        existing.includes(`set "EVENT_LOG=${eventLog.replace(/\\/g, '\\\\')}"`)) return false;
 
     try {
       // The task arriving over IPC may have lost its Date type and SMB fields.
@@ -286,6 +286,7 @@ export class BackUpManagerWin implements BackUpManager {
     const taskName = `${TASK_ID}_${task.uuid}`;
     cancelledRuns.delete(task.uuid);
     this.refreshActionBat(task);
+    const logPath = taskLogDir();
     const logFile = path.join(logPath, `Houston_Backup_Task_${task.uuid}.log`);
     // robocopy writes to the self-capture file, not %LOG%, so progress lives here.
     const consoleFile = path.join(logPath, `Houston_Backup_Task_${task.uuid}.console.log`);
@@ -343,32 +344,10 @@ export class BackUpManagerWin implements BackUpManager {
         try {
           const currentSize = fs.statSync(consoleFile).size;
           if (currentSize > consoleSizeBefore) {
-            const buf = Buffer.alloc(currentSize - consoleSizeBefore);
-            const fd = fs.openSync(consoleFile, 'r');
-            fs.readSync(fd, buf, 0, buf.length, consoleSizeBefore);
-            fs.closeSync(fd);
-            const newContent = buf.toString('utf8');
-            if (newContent.includes('Running robocopy')) {
-              onProgress(null, 'Copying files...');
-            } else if (newContent.includes('Mapping')) {
-              onProgress(null, 'Mounting share...');
-            }
-            // Parse robocopy /bytes output for file-level progress
-            // Lines look like: \t   New File  \t\t  1234567 \t filename.ext
-            // Or percentage lines:    42.3%
-            const pctMatches = [...newContent.matchAll(/(\d+(?:\.\d+)?)%/g)];
-            if (pctMatches.length > 0) {
-              onProgress(Math.round(parseFloat(pctMatches[pctMatches.length - 1][1])), 'Copying files...');
-            } else {
-              // /MT suppresses the percentage lines, so fall back to counting
-              // robocopy's per-file status column.
-              const fileLines = newContent.split('\n').filter(
-                l => /^[\t ]+(New File|Newer|Older|Same|Changed|modified|new file|\*EXTRA File)\b/i.test(l)
-              );
-              if (fileLines.length > 0) {
-                onProgress(null, `Copied ${fileLines.length} files...`);
-              }
-            }
+            const tail = readTail(consoleFile, currentSize, Math.min(8192, currentSize - consoleSizeBefore));
+            const activity = tail && windowsCopyActivity(tail);
+            if (activity) onProgress(null, activity);
+            consoleSizeBefore = currentSize;
           }
         } catch { /* log file not yet written */ }
       }
@@ -491,9 +470,7 @@ foreach ($n in @(${names})) {
       getCredentialManager().store(smbHost, smbShare, username, password);
 
       // Write cred file (user-level %LOCALAPPDATA%)
-      const safe = (s: string) => s.replace(/[^A-Za-z0-9_.-]/g, '_');
-      const credKey = `${safe(smbHost)}_${safe(smbShare)}_${safe(safeUser)}`;
-      const credFile = path.join(CREDS_DIR, `${credKey}.cred`);
+      const credFile = windowsCredentialFile(smbHost, smbShare, safeUser);
       fs.writeFileSync(credFile, `username=${safeUser}\npassword=${password}\n`);
 
       // Write BAT file (user-level %LOCALAPPDATA%)
@@ -670,11 +647,10 @@ ${body.join('\n')}
  * exact same payload.
  */
   private buildActionBat(task: BackUpTask, smbUser: string): string {
-    const mountBat = getMountSmbScript();
+    const mountBat = getAssetSync('static', 'mount_smb.bat');
+    const logPath = taskLogDir();
 
-    const safe = (s: string) => s.replace(/[^A-Za-z0-9_.-]/g, '_');
-    const credKey = `${safe(task.host || '')}_${safe(task.share || '')}_${safe(smbUser)}`;
-    const credFile = path.join(CREDS_DIR, `${credKey}.cred`);
+    const credFile = windowsCredentialFile(task.host || '', task.share || '', smbUser);
     const rawDst = (task.target.includes(':') ? getSmbTargetFromSmbTarget(task.target) : task.target)
       .replace(/\//g, '\\')
       .replace(/^\\/, '');
@@ -684,6 +660,8 @@ ${body.join('\n')}
     const safeSource = escapeCmdValue(task.source || '');
     const safeDst = escapeCmdValue(rawDst);
     const safeSmbUser = escapeCmdValue(smbUser);
+    const jsonSource = escapeCmdValue(JSON.stringify(task.source).slice(1, -1));
+    const jsonTarget = escapeCmdValue(JSON.stringify(rawDst).slice(1, -1));
 
     const logFile = path.join(logPath, `Houston_Backup_Task_${task.uuid}.log`);
     const consoleLog = path.join(logPath, `Houston_Backup_Task_${task.uuid}.console.log`);
@@ -754,7 +732,7 @@ for /f "delims=" %%I in ('powershell -NoProfile -Command "Get-Date -Format o"') 
 >> "%LOG%" echo ===== [!TS!] Backup started =====
 
 :: --- backup_start (with install_id + smb_user) -----------------------------
->> "%EVENT_LOG%" echo {^"event^":^"backup_start^",^"timestamp^":^"!TS!^",^"uuid^":^"${task.uuid}"^,^"host^":^"${task.host}"^,^"share^":^"${task.share}"^,^"source^":^"${task.source}"^,^"target^":^"${rawDst}"^,^"install_id^":^"!INSTALL_ID!"^,^"smb_user^":^"!SMB_USER!"^}
+>> "%EVENT_LOG%" echo {^"event^":^"backup_start^",^"timestamp^":^"!TS!^",^"uuid^":^"${task.uuid}"^,^"host^":^"${task.host}"^,^"share^":^"${task.share}"^,^"source^":^"${jsonSource}"^,^"target^":^"${jsonTarget}"^,^"install_id^":^"!INSTALL_ID!"^,^"smb_user^":^"!SMB_USER!"^}
 
 set "BACKUP_STATUS="
 set "BACKUP_ERROR="
@@ -823,8 +801,7 @@ echo [DEBUG] DEST=!DEST! >> "%LOG%"
 for /f "tokens=1 delims=\\" %%U in ("!DST_PATH!") do set "UUID=%%U"
 set "MARKER_DIR=!drive!:\\!UUID!\\.houston"
 if not exist "!MARKER_DIR!" mkdir "!MARKER_DIR!"
-set "JSON_SOURCE=!SOURCE:\=\\!"
-> "!MARKER_DIR!\\client.json" echo {"install_id":"!INSTALL_ID!","smb_user":"!SMB_USER!","source":"!JSON_SOURCE!","user":"%USERNAME%","host":"%COMPUTERNAME%","platform":"win"}
+> "!MARKER_DIR!\\client.json" echo {"install_id":"!INSTALL_ID!","smb_user":"!SMB_USER!","source":"${jsonSource}","user":"%USERNAME%","host":"%COMPUTERNAME%","platform":"win"}
 
 :: --- copy payload ----------------------------------------------------------
 mkdir "!DEST!" 2>nul
@@ -839,7 +816,7 @@ set "RC=!errorlevel!"
 for /f "delims=" %%I in ('powershell -NoProfile -Command "Get-Date -Format o"') do set "TS2=%%I"
 set "STATUS="
 if !RC! GEQ 8 (set STATUS=failure) else (set STATUS=success)
->> "%EVENT_LOG%" echo {^"event^":^"backup_end^",^"timestamp^":^"!TS2!^",^"uuid^":^"${task.uuid}"^,^"host^":^"${task.host}"^,^"share^":^"${task.share}"^,^"source^":^"${task.source}"^,^"target^":^"${rawDst}"^,^"status^":^"!STATUS!"^,^"install_id^":^"!INSTALL_ID!"^,^"smb_user^":^"!SMB_USER!"^}
+>> "%EVENT_LOG%" echo {^"event^":^"backup_end^",^"timestamp^":^"!TS2!^",^"uuid^":^"${task.uuid}"^,^"host^":^"${task.host}"^,^"share^":^"${task.share}"^,^"source^":^"${jsonSource}"^,^"target^":^"${jsonTarget}"^,^"status^":^"!STATUS!"^,^"install_id^":^"!INSTALL_ID!"^,^"smb_user^":^"!SMB_USER!"^}
 
 set "BACKUP_STATUS=!STATUS!"
 if !RC! GEQ 8 (set "BACKUP_ERROR=robocopy exit code !RC!") else (set "BACKUP_ERROR=")
@@ -861,6 +838,7 @@ if !RC! GEQ 8 (
   set "ENDMSG=Backup completed rc=!RC!"
 )
 >> "%LOG%" echo ===== [!TS2!] !ENDMSG! =====
+echo [INFO] Backup task finished
 if !RC! GEQ 8 exit /b !RC!
 exit /b !RC!
 `.trimStart();
@@ -938,7 +916,7 @@ if (-not $credInUse) {
       `backup_task_${uuid}.log`,
     ];
     for (const name of names) {
-      try { fs.unlinkSync(path.join(logPath, name)); } catch { /* already gone */ }
+      try { fs.unlinkSync(path.join(taskLogDir(), name)); } catch { /* already gone */ }
     }
   }
 
