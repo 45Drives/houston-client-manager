@@ -1217,7 +1217,7 @@ When no tasks exist you will see *"No backup tasks found"* and *"Click New Backu
 
 While backups run, a progress panel appears at the bottom: *"N backups in progress"*. On Windows, scheduled backups and **Run Now** first scan for new and changed files. This adds a scan before copying but excludes unchanged files from the total. The bar estimates overall progress from Robocopy's writes across all workers. File counts show files reported by Robocopy, not verified copies. Speed and time remaining are estimates. If Windows cannot report a size or rate, the bar may stay animated. Only a successful finish reaches 100%. Check **Last Run** and the task log for the final result. Click the ✕ on a finished row to dismiss it.
 
-In **View/Restore**, **Delete** permanently removes the entire selected backup from the server, including unchecked files. It does not delete local source files or remove the scheduled task. The next run can recreate the backup.
+In **View/Restore**, select at least one file to enable **Delete**. Confirming permanently removes the entire backup from the server, including unchecked files. It does not delete local source files or remove the scheduled task. The next run can recreate the backup.
 
 Deletion can stop partway through if a folder is in use or the server denies access. Close files open on the share, check the server user's delete permissions, then reopen **View/Restore** before retrying. If the backup marker is missing, Windows can remove only empty folders along the saved backup path.
 

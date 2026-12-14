@@ -293,7 +293,7 @@
                             Open Folder
                         </button>
                         <button class="btn btn-sm btn-secondary flex-1 h-fit flex items-center justify-center gap-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20"
-                            :disabled="!!deleting || isRestoring || filesLoading" @click="deleteSingleBackup">
+                            :disabled="selectedFilesCount === 0 || !!deleting || isRestoring || filesLoading" @click="deleteSingleBackup">
                             <TrashIcon class="w-4 h-4" />
                             {{ deleting ? 'Deleting…' : 'Delete' }}
                         </button>
@@ -839,7 +839,7 @@ function openSelectedBackupFolder() {
 
 async function deleteSingleBackup() {
     const backup = selectedBackup.value
-    if (!backup?.__task || deleting.value || isRestoring.value || isConfirmOpen.value) return
+    if (!backup?.__task || !selectedFilesCount.value || deleting.value || isRestoring.value || isConfirmOpen.value) return
     isConfirmOpen.value = true
     const confirmed = await confirm({
         header: 'Permanently Delete This Backup?',
