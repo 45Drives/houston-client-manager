@@ -1207,6 +1207,8 @@ Select one or more tasks to enable the action buttons:
 | **Delete** (trash icon) | Removes the task |
 | **Refresh** | Re-reads tasks from the system |
 
+After a schedule edit, **Frequency** and **Next Run** update when the app reads the saved task back from the system. If you see an error, click **Refresh** to check the registered schedule before relying on the next run.
+
 A running task also gets its own stop button in its row — hover it for *"Stop this run"*. Either way you are asked to confirm: *"Stopping now keeps whatever has already been copied; the next run picks up where this one left off."* A stopped task is reported as **Cancelled**, not **Failed**, so it does not count against your failure total.
 
 When no tasks exist you will see *"No backup tasks found"* and *"Click New Backup above to create your first backup task."*

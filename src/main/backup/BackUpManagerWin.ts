@@ -672,7 +672,7 @@ ${body.join('\n')}
     const safe = (s: string) => s.replace(/[^A-Za-z0-9_.-]/g, '_');
     const credKey = `${safe(task.host || '')}_${safe(task.share || '')}_${safe(smbUser)}`;
     const credFile = path.join(CREDS_DIR, `${credKey}.cred`);
-    const rawDst = getSmbTargetFromSmbTarget(task.target)
+    const rawDst = (task.target.includes(':') ? getSmbTargetFromSmbTarget(task.target) : task.target)
       .replace(/\//g, '\\')
       .replace(/^\\/, '');
 
@@ -1078,18 +1078,27 @@ $taskTrigger = New-ScheduledTaskTrigger -At $startTime -Daily -DaysInterval 7
     const taskName = `${TASK_ID}_${task.uuid}`;
     const triggerScript = this.scheduleToTaskTrigger(task.schedule);
 
+    // BAT metadata stores only the path under the share; new tasks use host:share/path.
+    const [host, sharePath] = task.target.split(':');
+    if (sharePath === undefined) {
+      task.host = assertSafeHost(task.host || '');
+      task.share = assertSafeShare(task.share || '');
+      task.target = `${task.host}:${task.share}/${task.target.replace(/\\/g, '/')}`;
+    } else {
+      task.host = assertSafeHost(host);
+      task.share = assertSafeShare(sharePath.split('/')[0]);
+    }
+
     /* Re-registering would throw away the credential Windows stores to run this backup
      * while the user is signed out, and we no longer have their sign-in password to
      * supply again. Editing the trigger in place keeps the existing principal intact.
      * Monthly schedules have no PowerShell trigger, so they still go the long way. */
     if (triggerScript) {
+      const batPath = this.scriptPath(task.uuid);
+      const previous = fs.readFileSync(batPath);
+      const updated = this.buildActionBat(task, username);
       try {
-        const [smbHostRaw, smbSharePath] = task.target.split(':');
-        task.host = assertSafeHost(smbHostRaw);
-        task.share = assertSafeShare(smbSharePath.split('/')[0]);
-        // The action always runs this .bat, so rewriting it applies the edited paths.
-        fs.writeFileSync(this.scriptPath(task.uuid), this.buildActionBat(task, username));
-
+        fs.writeFileSync(batPath, updated);
         await this.runScript(`
 $ErrorActionPreference = 'Stop'
 ${triggerScript}
@@ -1097,7 +1106,9 @@ Set-ScheduledTask -TaskName "${taskName}" -Trigger $taskTrigger -ErrorAction Sto
 `, `update_trigger_${task.uuid}`);
         return;
       } catch (e) {
-        console.warn(`updateSchedule: in-place update failed for ${taskName}, re-registering`, e);
+        // queryTasks reads the start date from the BAT, not just the trigger.
+        fs.writeFileSync(batPath, previous);
+        throw e;
       }
     }
 

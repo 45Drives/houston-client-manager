@@ -686,13 +686,7 @@ function saveEdit() {
     editTask.value.schedule.startDate = nextDate;
   }
 
-  // Update the local task in the list
-  const idx = backUpTasks.value.findIndex(t => t.uuid === editTask.value!.uuid);
-  if (idx !== -1) {
-    backUpTasks.value[idx] = { ...backUpTasks.value[idx], ...editTask.value };
-  }
-
-  // Send update to backend
+  // Only sendBackupTasks confirms the scheduler accepted the edit.
   IPCRouter.getInstance().send("backend", "action", JSON.stringify({
     type: "updateBackUpTask",
     task: editTask.value,
