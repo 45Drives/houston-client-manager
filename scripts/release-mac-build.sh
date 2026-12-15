@@ -193,29 +193,8 @@ rsync -a -e "${RSYNC_SSH[*]}" \
   "${SIGN_USER}@${SIGN_HOST}:${SIGN_INBOX}/${ENTITLEMENTS_FILE}"
 
 SIGN_GIT_PULL_CMD="${SIGN_GIT_PULL_CMD:-cd '${SIGN_INBOX}' && git pull --ff-only --tags --force}"
-# Without keepalives a half-open TCP session to GitHub blocks the whole release indefinitely.
-SIGN_GIT_SSH_COMMAND="${SIGN_GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=3}"
-echo "Updating signing host repo..."
-SIGN_GIT_PULL_WRAPPED="export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= GIT_SSH_COMMAND=$(printf '%q' "$SIGN_GIT_SSH_COMMAND"); ${SIGN_GIT_PULL_CMD}"
-SIGN_GIT_PULL_CMD_ESCAPED="$(printf '%q' "$SIGN_GIT_PULL_WRAPPED")"
-# GitHub fetches (especially the houston-common submodule) intermittently time out mid-transfer.
-SIGN_GIT_MAX_RETRIES="${SIGN_GIT_MAX_RETRIES:-3}"
-SIGN_GIT_RETRY_DELAY="${SIGN_GIT_RETRY_DELAY:-10}"
-_sign_git_ok=0
-for _attempt in $(seq 1 "$SIGN_GIT_MAX_RETRIES"); do
-  if "${SSH[@]}" "${SIGN_USER}@${SIGN_HOST}" "bash -lc $SIGN_GIT_PULL_CMD_ESCAPED"; then
-    _sign_git_ok=1
-    break
-  fi
-  if [[ "$_attempt" -lt "$SIGN_GIT_MAX_RETRIES" ]]; then
-    echo "Signing host git pull failed (attempt ${_attempt}/${SIGN_GIT_MAX_RETRIES}). Retrying in ${SIGN_GIT_RETRY_DELAY}s..." >&2
-    sleep "$SIGN_GIT_RETRY_DELAY"
-  fi
-done
-if [[ "$_sign_git_ok" -ne 1 ]]; then
-  echo "Signing host git pull failed after ${SIGN_GIT_MAX_RETRIES} attempts." >&2
-  exit 1
-fi
+node "$ROOT_DIR/scripts/release/remote-git.mjs" Intel "$SIGN_GIT_PULL_CMD" \
+  "${SSH[@]}" "${SIGN_USER}@${SIGN_HOST}"
 
 echo "Trigger signing/notarization on Intel..."
 
