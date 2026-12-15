@@ -42,7 +42,7 @@ export function updateRequiredMessage(status: number, body: any): string | null 
     : 'This server needs a newer Storage Wizard. Update Storage Wizard, then try again.';
 }
 
-export type TokenResult = { token: string | null; updateRequired?: string };
+export type TokenResult = { token: string | null; updateRequired?: string; error?: string };
 
 export function registrationError(
   phase: 'Login' | 'Registration', status: number, body: { error?: string; message?: string } | null,
@@ -67,6 +67,7 @@ export async function requestToken(
   try {
     const res = await fetch(`${baseUrl(host)}/api/login`, {
       method: 'POST',
+      redirect: intent === 'staff' ? 'error' : 'follow',
       headers: { 'Content-Type': 'application/json', ...storageWizardVersionHeaders() },
       // Binds this install's ID into the token so the server can scope our
       // backup configs to us rather than trusting the request body.
@@ -83,6 +84,9 @@ export async function requestToken(
         return { token: null, updateRequired };
       }
       console.warn(`[broadcasterApi] Authentication rejected (HTTP ${res.status})`);
+      if (res.status !== 401 && res.status !== 403) {
+        return { token: null, error: `Server sign-in failed (HTTP ${res.status}).` };
+      }
       return { token: null };
     }
     const data = await res.json();
@@ -93,7 +97,7 @@ export async function requestToken(
     return { token: data.token };
   } catch {
     console.warn('[broadcasterApi] Authentication request failed');
-    return { token: null };
+    return { token: null, error: 'Could not reach the server for sign-in. Check the connection and retry.' };
   } finally {
     clearTimeout(timer);
   }

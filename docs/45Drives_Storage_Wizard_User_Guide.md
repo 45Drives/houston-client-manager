@@ -1221,6 +1221,8 @@ In **View/Restore**, select at least one file to enable **Delete**. Confirming p
 
 Deletion can stop partway through if a folder is in use or the server denies access. Close files open on the share, check the server user's delete permissions, then reopen **View/Restore** before retrying. If the backup marker is missing, Windows can remove only empty folders along the saved backup path.
 
+If Windows cannot start the progress helper, the task runs Robocopy directly and logs a warning. In this mode, **File progress** refers to the current file, not the entire backup.
+
 ![Local backup progress panel](images/local-backup-progress.png)
 <!-- SCREENSHOT: The bottom progress panel showing two or three running backups, each with its name, a partially-filled progress bar, a percentage, and the ✕ dismiss button. Include one row with the indeterminate animated bar if possible. -->
 
@@ -1888,7 +1890,7 @@ On the **Server Logs** tab, a connection bar appears above the output:
 | **Source** | Choose *All server logs*, *setup-module.log*, or *easysetup-\*.log* |
 | **Fetch Server Logs** | Retrieves the logs. Reads **Fetching…** while it works. |
 
-If a **Server Login Required** window appears when fetching server logs, enter the username and password of an administrator account on the selected server. The app reuses credentials already available for that server in the current session where possible; you may be prompted again if the sign-in expires.
+Server Logs reuses your current sign-in. If the server requires authentication, Storage Wizard tries the administrator password saved for that server in the encrypted vault, then any login available in the current session. If neither works, enter an administrator username and password in **Server Login Required**. A saved SMB password or SSH key alone does not sign you in to Server Logs.
 
 ![Server logs tab](images/log-viewer-server.png)
 <!-- SCREENSHOT: The Log Viewer on the Server Logs tab, showing the Server dropdown, the Source dropdown expanded with its three options, and the Fetch Server Logs button. -->

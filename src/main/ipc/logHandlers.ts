@@ -1,7 +1,9 @@
 import { app, ipcMain } from 'electron';
 import path from 'path';
 import fs from 'fs';
+import { isIPv4 } from 'node:net';
 import { requestToken } from '../backup/broadcasterApi';
+import { getCredentialManager } from '../credentialManager';
 
 const LOG_FILE_PREFIX = '45drives-storage-wizard-';
 
@@ -474,31 +476,39 @@ export function registerLogHandlers(
       const limit = Math.min(Math.max(opts?.limit ?? 500, 1), 5000);
 
       try {
-        // Server logs need an administrator login on current broadcasters; older ones answer without one.
-        if (opts?.username && opts?.password) {
-          const login = await requestToken(ip, opts.username, opts.password, 'staff');
+        const url = `http://${ip}:9095/logs?source=${encodeURIComponent(source)}&limit=${limit}`;
+        const readLogs = () => {
+          const token = serverLogTokens.get(ip);
+          return fetch(url, {
+            method: 'GET',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(10_000),
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          });
+        };
+
+        // Older broadcasters answer without authentication. Never send a saved login unless challenged.
+        const explicit = opts?.username && opts.password ? { username: opts.username, password: opts.password } : null;
+        let resp = explicit ? null : await readLogs();
+        let credentials = explicit;
+        if (resp && (resp.status === 401 || resp.status === 403)) {
+          serverLogTokens.delete(ip);
+          if (isIPv4(ip)) credentials = getCredentialManager().getLoginCredentials(ip);
+        }
+        if (credentials?.username && credentials.password) {
+          const login = await requestToken(ip, credentials.username, credentials.password, 'staff');
           if (!login.token) {
             if (login.updateRequired) return { ok: false, entries: [], files: [], error: login.updateRequired };
+            if (login.error) return { ok: false, entries: [], files: [], error: login.error };
             return {
               ok: false, needsLogin: true, entries: [], files: [],
               error: 'Sign-in failed. Check the username and password of an administrator account on the server.',
             };
           }
           serverLogTokens.set(ip, login.token);
+          resp = await readLogs();
         }
-        const token = serverLogTokens.get(ip);
-
-        const url = `http://${ip}:9095/logs?source=${encodeURIComponent(source)}&limit=${limit}`;
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10_000);
-
-        const resp = await fetch(url, {
-          method: 'GET',
-          cache: 'no-store',
-          signal: controller.signal,
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-        clearTimeout(timeout);
+        if (!resp) throw new Error('Server log request did not start.');
 
         if (resp.status === 401 || resp.status === 403) {
           serverLogTokens.delete(ip);
@@ -511,9 +521,18 @@ export function registerLogHandlers(
         }
 
         if (!resp.ok) {
+          const body = await resp.text();
+          let detail = resp.statusText;
+          try {
+            const payload = JSON.parse(body);
+            const message = payload?.message || payload?.error;
+            if (typeof message === 'string' && message.trim()) detail = message.slice(0, 500);
+          } catch (error) {
+            if (!(error instanceof SyntaxError)) throw error;
+          }
           return {
             ok: false,
-            error: `Server returned ${resp.status}: ${resp.statusText}`,
+            error: `Server returned ${resp.status}: ${detail}`,
             entries: [],
             files: [],
           };
@@ -536,7 +555,7 @@ export function registerLogHandlers(
         };
       } catch (e: any) {
         const msg =
-          e?.name === 'AbortError'
+          e?.name === 'AbortError' || e?.name === 'TimeoutError'
             ? 'Request timed out connecting to server'
             : e?.message || String(e);
         return { ok: false, error: msg, entries: [], files: [] };

@@ -8,19 +8,25 @@
 
 set -eo pipefail
 
-# ----- stdout/stderr go to both console and log, line-buffered -----
-# tee dies silently and takes the script's output with it if the dir is missing.
-mkdir -p /var/log/45drives
-LOG=/var/log/45drives/bootstrap-super-simple-$(date +%F_%H%M).log
-exec > >(stdbuf -oL -eL tee -a "$LOG") 2>&1
-
-echo "[BOOTSTRAP_STARTED] $(date)"
-
 if [[ $EUID -ne 0 ]]; then
   echo "[ERROR] This script must be run as root (or with passwordless sudo)."
   echo "[ERROR] Please use the root account in the Storage Wizard, or configure sudoers accordingly."
   exit 1
 fi
+
+# A fresh install grants the service group access during Broadcaster activation.
+LOG=/var/log/45drives/bootstrap-super-simple-$(date +%F_%H%M).log
+(umask 027; mkdir -p /var/log/45drives)
+[[ ! -L /var/log/45drives && -O /var/log/45drives && ! -L "$LOG" ]] || { echo "Unsafe setup log path" >&2; exit 1; }
+if [[ ! -e "$LOG" ]]; then (umask 077; set -C; : > "$LOG"); fi
+[[ -f "$LOG" && -O "$LOG" && $(stat -c %h "$LOG") == 1 ]] || { echo "Unsafe setup log file" >&2; exit 1; }
+if getent group houston45 >/dev/null; then
+  chgrp houston45 /var/log/45drives "$LOG"
+  chmod 0750 /var/log/45drives
+  chmod 0640 "$LOG"
+fi
+exec > >(stdbuf -oL -eL tee -a "$LOG") 2>&1
+echo "[BOOTSTRAP_STARTED] $(date)"
 
 # Load OS metadata once
 if [[ -r /etc/os-release ]]; then
