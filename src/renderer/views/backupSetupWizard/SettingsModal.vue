@@ -201,6 +201,26 @@
                             Show Details
                         </button>
                     </div>
+
+                    <div class="pt-4 mt-4 border-t border-default">
+                        <label for="update-server" class="text-sm font-medium text-default">Houston Broadcaster</label>
+                        <template v-if="updateServers.length">
+                            <select id="update-server" v-model="updateServerId" :disabled="checkingServer"
+                                class="input-textlike block w-full border border-default rounded px-2 py-1 mt-2 text-sm">
+                                <option v-for="server in updateServers" :key="server.id" :value="server.id">
+                                    {{ server.name || server.hostname || server.host }} ({{ server.username }}@{{ server.host }})
+                                </option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-shadow h-fit mt-3" :disabled="checkingServer || !updateServerId"
+                                @click="checkServerUpdates">
+                                {{ checkingServer ? 'Checking…' : 'Check for Server Updates' }}
+                            </button>
+                            <p role="status" class="text-xs mt-2" :class="serverError ? 'text-rose-600 dark:text-rose-400' : 'text-muted'">
+                                {{ serverError || serverMessage }}
+                            </p>
+                        </template>
+                        <p v-else class="text-xs text-muted mt-1">Save a server with administrator access to check for updates.</p>
+                    </div>
                 </template>
 
                 <!-- ═══ Advanced ══════════════════════════════════════ -->
@@ -287,6 +307,39 @@ const {
     download,
     install,
 } = useUpdates();
+const updateServers = computed(() => displayServers.value.filter(server => server.hasAdminCreds));
+const updateServerId = ref('');
+const checkingServer = ref(false);
+const serverMessage = ref('');
+const serverError = ref('');
+
+watch(updateServers, list => {
+    if (!list.some(server => server.id === updateServerId.value)) updateServerId.value = list[0]?.id ?? '';
+}, { immediate: true });
+
+watch([updateServerId, () => props.open], () => {
+    serverMessage.value = '';
+    serverError.value = '';
+});
+
+async function checkServerUpdates() {
+    const id = updateServerId.value;
+    if (!id || checkingServer.value) return;
+    checkingServer.value = true;
+    serverMessage.value = '';
+    serverError.value = '';
+    try {
+        const result = await window.electron.ipcRenderer.invoke('update:check-server', id);
+        if (id !== updateServerId.value || !props.open) return;
+        if (result?.message) serverMessage.value = result.message;
+        else serverError.value = result?.error || 'Could not check server updates.';
+    } catch (error) {
+        console.error('Server update check failed:', error);
+        if (id === updateServerId.value) serverError.value = 'Could not check server updates. Try again.';
+    } finally {
+        checkingServer.value = false;
+    }
+}
 
 const updateStatusText = computed(() => {
     switch (updateState.value.status) {

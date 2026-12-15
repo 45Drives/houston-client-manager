@@ -460,6 +460,8 @@ Shows the **Current version** of the app alongside its update status, and lets y
 
 While a download runs, a progress bar and *"N% complete"* appear here. Release notes for an available version are shown above the buttons.
 
+To check **Houston Broadcaster**, select a saved server and click **Check for Server Updates**. This uses the saved administrator username and password. It shows the installed version and any newer version available without installing packages. Backup-only connections and SSH keys alone cannot run this check.
+
 ![Settings — System > Updates](images/settings-updates.png)
 <!-- SCREENSHOT: The System > Updates panel showing the Current version row with its status line, the release-notes box for an available version, and the Check for Updates / Download Update / Show Details buttons. A second capture mid-download with the progress bar and "N% complete" would also be useful. -->
 

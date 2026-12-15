@@ -34,7 +34,7 @@ if (process.env.ELECTRON_USER_DATA_DIR) {
 
 import { createLogger, format } from 'winston';
 import { initAutoUpdates } from './updates';
-import { storageWizardVersionHeaders, registrationError } from './backup/broadcasterApi';
+import { checkBroadcasterUpdate, storageWizardVersionHeaders, registrationError } from './backup/broadcasterApi';
 import { duplicateLogin } from '../shared/duplicateLogin';
 
 // ---------------------------------------------------------------------------
@@ -1428,6 +1428,24 @@ app.whenReady().then(() => {
   ipcMain.handle('vault:status', (event) => {
     assertMainWindowSender(event);
     return getVaultCryptoStatus();
+  });
+
+  ipcMain.handle('update:check-server', async (event, id: string) => {
+    assertMainWindowSender(event);
+    const manager = getCredentialManager();
+    const server = manager.listAllServers().find(entry => entry.id === id);
+    if (!server) return { error: 'Select a saved server.' };
+    const host = assertSafeHost(server.host);
+    const login = manager.getLoginCredentials(host);
+    if (!login?.password || login.id !== id) {
+      return { error: 'Save an administrator username and password for this server first.' };
+    }
+    try {
+      return { message: await checkBroadcasterUpdate(host, login.username, login.password) };
+    } catch (error) {
+      return { error: error instanceof Error && error.name === 'Error'
+        ? error.message : 'Could not check server updates. Check the connection and try again.' };
+    }
   });
 
   ipcMain.handle('servers:list', (event) => {

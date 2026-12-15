@@ -58,6 +58,40 @@ export function registrationError(
   return body?.message || body?.error || `${phase} failed (HTTP ${status})`;
 }
 
+export async function checkBroadcasterUpdate(host: string, username: string, password: string): Promise<string> {
+  const login = await requestToken(host, username, password, 'staff');
+  if (!login.token) {
+    throw new Error(login.updateRequired || login.error || 'Check the saved administrator login for this server.');
+  }
+  const response = await fetch(`${baseUrl(host)}/api/admin/broadcaster-update-check`, {
+    headers: { ...storageWizardVersionHeaders(), Authorization: `Bearer ${login.token}` },
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (response.status === 401 || response.status === 403) throw new Error('Server updates require administrator access.');
+  if (response.status === 404) throw new Error('This server does not support update checks.');
+  if (response.status === 409) throw new Error('The server is busy. Try again later.');
+  if (!response.ok) throw new Error(`Server update check failed (HTTP ${response.status}).`);
+
+  const data = await response.json();
+  if (data?.error || typeof data?.updateAvailable !== 'boolean'
+    || (data.checkDisabled !== undefined && typeof data.checkDisabled !== 'boolean')
+    || (data.entitlementExpired !== undefined && typeof data.entitlementExpired !== 'boolean')) {
+    throw new Error('The server could not confirm update availability. Try again.');
+  }
+  if (data.checkDisabled) return 'Update checks are disabled on this server.';
+  if (data.entitlementExpired) return 'The server’s update entitlement has expired.';
+  const { installedVersion, candidateVersion, updateAvailable } = data;
+  if (typeof installedVersion !== 'string' || !installedVersion.trim()
+    || (updateAvailable && (typeof candidateVersion !== 'string' || !candidateVersion.trim()))) {
+    throw new Error('The server returned incomplete version information.');
+  }
+  return updateAvailable
+    ? `Update available: ${candidateVersion}. Installed: ${installedVersion}.`
+    : `Houston Broadcaster ${installedVersion} is up to date.`;
+}
+
 /** Authenticate with the broadcaster; reports when the server requires a newer Storage Wizard. */
 export async function requestToken(
   host: string, username: string, password: string, intent: 'backup' | 'staff' = 'backup',

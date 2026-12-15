@@ -8,7 +8,7 @@ import path from 'node:path';
 vi.mock('electron', () => ({ app: { getPath: () => '/unused' } }));
 vi.mock('@45drives/houston-common-lib', () => ({}));
 import {
-  bashEventSnippet, bashEventSnippetMac, batchEventSnippet,
+  bashEventSnippet, bashEventSnippetMac, batchEventSnippet, checkBroadcasterUpdate,
   getToken, registrationError, removeBackupConfig, reportAuditEvent, requestToken,
 } from './broadcasterApi';
 
@@ -20,6 +20,39 @@ afterEach(() => {
     for (const filename of fs.readdirSync(directory)) fs.unlinkSync(path.join(directory, filename));
     fs.rmdirSync(directory);
   }
+});
+
+describe('manual server update check', () => {
+  function mockCheck(body: object, status = 200) {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ token: 'fixture-token' }))
+      .mockResolvedValueOnce(Response.json(body, { status }));
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  }
+
+  it('checks only the selected server as staff and shows both versions', async () => {
+    const fetch = mockCheck({ updateAvailable: true, installedVersion: '2.6.3', candidateVersion: '2.7.0' });
+    await expect(checkBroadcasterUpdate('192.0.2.1', 'admin', 'test')).resolves.toMatch(/2\.7\.0.*2\.6\.3/);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).loginIntent).toBe('staff');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith('http://192.0.2.1:9095/api/admin/broadcaster-update-check',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fixture-token' }) }));
+  });
+
+  it.each([
+    [{ installedVersion: '2.6.3' }, 'up to date'],
+    [{ checkDisabled: true }, 'disabled'],
+    [{ entitlementExpired: true }, 'expired'],
+  ] as const)('distinguishes negative results: %j', async (fields, message) => {
+    mockCheck({ updateAvailable: false, ...fields });
+    await expect(checkBroadcasterUpdate('192.0.2.1', 'admin', 'test')).resolves.toContain(message);
+  });
+
+  it.each([403, 409, 200])('rejects failed or incomplete checks (HTTP %i)', async status => {
+    mockCheck({ updateAvailable: true, installedVersion: '2.6.3' }, status);
+    await expect(checkBroadcasterUpdate('192.0.2.1', 'admin', 'test')).rejects.toThrow();
+  });
 });
 
 describe('broadcaster login intent', () => {

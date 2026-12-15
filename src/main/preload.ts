@@ -63,6 +63,7 @@ const INVOKE_CHANNELS = new Set([
   // Auto-update
   'update:status',
   'update:check',
+  'update:check-server',
   'update:download',
   'update:install',
   // Server Management
