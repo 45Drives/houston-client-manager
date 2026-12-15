@@ -31,7 +31,7 @@ const WIN_PASS_ENV = 'HOUSTON_WIN_ACCOUNT_PASSWORD';
 
 /* buildActionBat only runs when a task is scheduled, so fixes to the generated
  * script never reach tasks that already exist. Bump on every script change. */
-const ACTION_BAT_VERSION = 8;
+const ACTION_BAT_VERSION = 9;
 
 /* uuids stopped from the UI, so the poll loop in runNow can exit at once instead of
  * waiting out its 3s tick and then reporting the stop as a failure. */
@@ -792,14 +792,24 @@ if not exist "!MARKER_DIR!" mkdir "!MARKER_DIR!"
 :: --- copy payload ----------------------------------------------------------
 mkdir "!DEST!" 2>nul
 echo [INFO] Running robocopy ...
-powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${getAssetSync('static', 'backup_progress.ps1')}"
+set "PROGRESS_PS=${getAssetSync('static', 'backup_progress.ps1')}"
+if not exist "!PROGRESS_PS!" goto :_directCopy
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "!PROGRESS_PS!"
 set "RC=!errorlevel!"
+if "!RC!"=="-196608" goto :_directCopy
 if !RC! LSS 100 (
   echo [ERROR] Could not run the Robocopy helper, code !RC! >> "%LOG%"
   set "RC=16"
 ) else (
   set /a RC-=100
 )
+goto :_finish
+
+:_directCopy
+:: Only fall back before the helper starts, never after a failed copy.
+echo [WARN] Progress helper unavailable: !PROGRESS_PS! - using direct Robocopy >> "%LOG%"
+robocopy "!SOURCE!" "!DEST!" /E /Z /FFT /XJ /R:2 /W:5 /MT:8 /NJH /BYTES
+set "RC=!errorlevel!"
 
 :_finish
 :: --- backup_end (with install_id + smb_user) -------------------------------

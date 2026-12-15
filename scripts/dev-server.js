@@ -147,9 +147,14 @@ async function start() {
     startElectron();
 
     const path = Path.join(__dirname, '..', 'src', 'main');
-    Chokidar.watch(path, {
+    const watcher = Chokidar.watch(path, {
         cwd: path,
-    }).on('change', (path) => {
+        ignoreInitial: true,
+    });
+    watcher.on('add', (path) => {
+        if (path.startsWith(Path.join('static', '/'))) copy(path);
+    });
+    watcher.on('change', (path) => {
         console.log(Chalk.blueBright(`[electron] `) + `Change in ${path}. reloading...`);
 
         if (path.startsWith(Path.join('static', '/'))) {

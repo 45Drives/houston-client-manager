@@ -66,6 +66,10 @@
                     <div class="spinner"></div>
                 </div>
 
+                <p v-else-if="listingError" role="alert" class="p-4 text-sm break-words text-rose-600 dark:text-rose-400">
+                    {{ listingError }}
+                </p>
+
                 <!-- Empty file list -->
                 <div v-else-if="!selectedBackup.files || selectedBackup.files.length === 0"
                     class="flex-1 flex flex-col items-center justify-center text-muted gap-2 p-4">
@@ -367,6 +371,7 @@ const proceedToPreviousStep = () => router.push({ name: 'backup-manage' })
 // UI state
 const loading = ref<boolean>(false)
 const filesLoading = ref<boolean>(false)
+const listingError = ref('')
 const search = ref('')
 const focusedFile = ref<RichFileEntry | null>(null)
 
@@ -566,7 +571,13 @@ const ipcActionHandler = (raw: string) => {
         const response = JSON.parse(raw)
 
         if (response.type === 'fetchFilesFromBackupResult' && selectedBackup.value) {
-            const rawResult = response.result || []
+            if (!Array.isArray(response.result)) {
+                filesLoading.value = false
+                listingError.value = `Could not read backup files: ${response.result?.error || 'Unexpected response'}`
+                return
+            }
+            listingError.value = ''
+            const rawResult = response.result
             // The client field is the source path (e.g. "/home/user/Pictures").
             // Files from the backend are relative to the UUID folder and include
             // the hostname directory prefix (e.g. "keo-pc/home/user/Pictures/file.png").
@@ -632,6 +643,7 @@ async function fetchBackupFiles(backup: RichBackupEntry) {
     if (!task) return
     const { smb_host, smb_share, smb_user, smb_pass } = resolveConnForTask(task)
 
+    listingError.value = ''
     filesLoading.value = true
     IPCRouter.getInstance().send('backend', 'action', JSON.stringify({
         type: 'fetchFilesFromBackup',

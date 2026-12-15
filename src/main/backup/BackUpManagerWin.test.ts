@@ -87,6 +87,9 @@ it('writes parseable start and end events when upgrading an existing Windows tas
   expect(await manager.refreshAllTaskScripts()).toBe(1);
   const script = fs.readFileSync(bat, 'utf8');
   expect(script).toContain('/static/backup_progress.ps1"');
+  expect(script).toContain('if not exist "!PROGRESS_PS!" goto :_directCopy');
+  expect(script).toContain('if "!RC!"=="-196608" goto :_directCopy');
+  expect(script).toMatch(/:_directCopy\r?\n[^]*?robocopy "!SOURCE!" "!DEST!" .*\/XJ .*\/MT:8.*\r?\nset "RC=!errorlevel!"/);
   const events = script.split(/\r?\n/).filter(line => line.startsWith('>> "%EVENT_LOG%" echo '))
     .map(line => JSON.parse(line.slice(line.indexOf('{')).replace(/\^(.)/g, '$1')));
   expect(events.map(event => event.event)).toEqual(['backup_start', 'backup_end']);

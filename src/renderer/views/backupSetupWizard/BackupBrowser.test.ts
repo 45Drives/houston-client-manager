@@ -29,6 +29,9 @@ it('waits for confirmation, keeps the backup on error and navigates back only on
       for (const [, handler] of ipc.addEventListener.mock.calls) handler(JSON.stringify(response));
       await nextTick();
     };
+    await receive({ type: 'fetchFilesFromBackupResult', result: { error: 'Share inaccessible' } });
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Share inaccessible');
+    expect(root.textContent).not.toContain('No files found');
     await receive({ type: 'fetchFilesFromBackupResult', result: ['PC/C/Downloads/clip.mp4'] });
     const button = root.querySelector<HTMLButtonElement>('[data-tour="restore-actions"] button:last-child.btn-secondary')!;
     expect(button.disabled).toBe(true);

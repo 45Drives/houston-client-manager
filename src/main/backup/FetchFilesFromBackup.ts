@@ -46,29 +46,21 @@ export default async function fetchFilesFromBackup(data: FetchFilesFromBackupDat
 
   const folderPath = path.join(basePath, data.uuid);
 
-  try {
-    const files = listFiles(folderPath);
-
-    if (data.includeHidden) return files;
-
-    return files.filter((f) => !isHiddenRelPath(f.path));
-  } catch (err) {
-    console.error(`Could not list files under ${folderPath}:`, err);
-    return [];
-  }
+  return listFiles(folderPath, '', !!data.includeHidden);
 }
 
 // recursively build an array of file metadata objects _relative_ to the uuid folder
-function listFiles(dir: string, relPath = ""): FileMetadata[] {
+function listFiles(dir: string, relPath: string, includeHidden: boolean): FileMetadata[] {
   const out: FileMetadata[] = [];
 
   for (const entry of fs.readdirSync(dir)) {
     const full = path.join(dir, entry);
     const nextRel = path.join(relPath, entry);
+    if (!includeHidden && isHiddenRelPath(nextRel)) continue;
     const stat = fs.statSync(full);
 
     if (stat.isDirectory()) {
-      out.push(...listFiles(full, nextRel));
+      for (const file of listFiles(full, nextRel, includeHidden)) out.push(file);
     } else {
       out.push({
         path: nextRel,
