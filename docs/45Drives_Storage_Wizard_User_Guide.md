@@ -200,7 +200,7 @@ Download the latest version from the **[Releases page](https://github.com/45Driv
 2. The installer lets you choose where to install. Accept the default or pick your own folder.
 3. Finish the wizard and launch **45Drives Storage Wizard** from the Start Menu or the desktop shortcut.
 
-![Windows installer wizard](images/install-windows.png)
+![Windows installer wizard](images/install-windows-eb4997653e.png)
 <!-- SCREENSHOT: The NSIS installer window on the "Choose Install Location" page, showing the 45Drives branding and the default install path. -->
 
 > **Tip:** The installer is per-user and does not require administrator rights. Windows SmartScreen may show a warning the first time — choose **More info → Run anyway**.
@@ -230,10 +230,10 @@ The installer puts the app in `/Applications` and, using the password you alread
 
 With the `.dmg`, the background service is not installed up front. The first time a Local Backup runs, macOS will ask for your administrator password once so the service can be installed.
 
-![macOS DMG install — drag the app into Applications](images/install-macos-dmg.png)
+![macOS DMG install — drag the app into Applications](images/install-macos-dmg-c88074fb1c.png)
 <!-- SCREENSHOT: The mounted .dmg window showing the 45Drives Storage Wizard icon and the arrow pointing at the Applications folder alias. -->
 
-![macOS PKG install — the Installer running](images/install-macos-pkg.png)
+![macOS PKG install — the Installer running](images/install-macos-pkg-9e5b66dca3.png)
 <!-- SCREENSHOT: The macOS Installer running the .pkg, on the Installation Type or authentication step, showing the 45Drives Storage Wizard name and the administrator password prompt. -->
 
 > **Important:** Local Backups on macOS run from a system background service, not from cron, so they keep running when you are signed out. That service is installed at `/Library/Application Support/45Drives/Houston/bin/StorageWizardBackup`. If you back up a protected folder — Desktop, Documents, Downloads, iCloud Drive, your Photos library, or an external volume under `/Volumes` — you must switch that file on under **System Settings → Privacy & Security → Full Disk Access**. macOS never prompts for Full Disk Access, so this toggle has to be turned on by hand; the app detects the situation and walks you through it on the backup Summary screen. See [What macOS Asks For](#what-macos-asks-for-macos-only).
@@ -250,7 +250,7 @@ The packages pull in `smbclient` / `samba-client`, `cifs-utils`, `rsync`, and `c
 
 Launch the app from your desktop application menu once installation completes.
 
-![Launching the app on Linux](images/install-linux.png)
+![Launching the app on Linux](images/install-linux-992e7964db.png)
 <!-- SCREENSHOT: The 45Drives Storage Wizard entry in a Linux desktop application menu (GNOME Activities or similar), showing the app icon and name. -->
 
 > **Note:** On Linux, Local Backups are scheduled with cron. The first time you create one you will be prompted for your administrator password so the app can set up the server connection.
@@ -261,7 +261,7 @@ Launch the app from your desktop application menu once installation completes.
 
 When you open the app you land on the **Dashboard**. The window title shows the app name and version — for example, *45Drives Storage Wizard v1.8.0*.
 
-![Dashboard overview](images/dashboard-overview.png)
+![Dashboard overview](images/dashboard-overview-68d5e03f3f.png)
 <!-- SCREENSHOT: Full app window on the Dashboard with at least one saved server, a couple of scheduled tasks, and the Quick Actions sidebar visible. Window title bar showing "45Drives Storage Wizard v<version>" should be included. -->
 
 ### Status Strip
@@ -294,14 +294,14 @@ Two buttons sit in the card header:
 | **Add Existing Backup Server** | *"Connect to a server that's already set up"* — registers it with the app without touching its storage or shares |
 | **Connect for Backup Only** | *"Use a share someone gave you — no admin access needed"* — stores only the Samba share details, so backups run but the server cannot be managed from here |
 
-![Add Server — choosing how to add](images/add-server-choose.png)
+![Add Server — choosing how to add](images/add-server-choose-31ab7291fc.png)
 <!-- SCREENSHOT: The Add Server modal on its first step showing all three options stacked — Set Up New Server, Add Existing Backup Server, and Connect for Backup Only — each with its icon and subtitle. -->
 
 For **Add Existing Backup Server**, use an administrator account. Enter the SMB username and password separately, or select **Use the admin username and password for Samba** if both logins match. An SSH key replaces the password for SSH only; app registration still needs the admin password.
 
 The wizard checks dependencies each time and skips installation when they are current. Clicking outside the wizard keeps it open. To change a saved username/server combination, use **Manage Connections** instead of adding it again.
 
-![Saved Servers card](images/dashboard-saved-servers.png)
+![Saved Servers card](images/dashboard-saved-servers-fa97ca3c8e.png)
 <!-- SCREENSHOT: The Saved Servers card with two or three servers listed (status dot, name, favourite star, username@host subtitle), the Manage Connections and + Add buttons in the header, and one row hovered so its gear icon is visible. -->
 
 The card works three ways:
@@ -316,10 +316,10 @@ If any saved logins have gone unused for 30 days or more, an amber banner at the
 
 Below Saved Servers, the **Storage** and **System Health** cards summarise capacity usage and overall server health for the selected server. For a **Backup only** server the Storage card instead reads *"Storage details aren't available"* — the app has no administrator credential to read its datasets with. Backups still run normally, and **Connection Details** opens what the app does know about it.
 
-![A server marked Backup only](images/dashboard-backup-only.png)
+![A server marked Backup only](images/dashboard-backup-only-14c94fe169.png)
 <!-- SCREENSHOT: A Saved Servers row carrying the grey "Backup only" badge with its padlock icon, and beside or below it the Storage card in its "Storage details aren't available" state with the Connection Details button. -->
 
-![Storage and System Health cards](images/dashboard-storage-health.png)
+![Storage and System Health cards](images/dashboard-storage-health-abca8754a1.png)
 <!-- SCREENSHOT: The two side-by-side cards showing pool capacity usage (bar or donut) and the system health summary for a connected server. -->
 
 ### Quick Actions
@@ -334,14 +334,14 @@ The sidebar on the right leads with **Quick Actions**:
 | **Logs** | The log viewer |
 | **Settings** | The Settings modal |
 
-![Quick Actions sidebar](images/dashboard-quick-actions.png)
+![Quick Actions sidebar](images/dashboard-quick-actions-56695e917b.png)
 <!-- SCREENSHOT: The right-hand sidebar showing the "Quick Actions" heading with the primary-coloured badge and the five buttons in their 2-column grid. -->
 
 ### Topology Map
 
 **Show Topology** draws a live map of your backup network: this computer, your servers, cloud destinations, and any WireShield tunnels between sites. Every tunnel you create shows up here, which makes it the fastest way to confirm an off-site link is live.
 
-![Backup topology map](images/dashboard-topology-map.png)
+![Backup topology map](images/dashboard-topology-map-3617d3beac.png)
 <!-- SCREENSHOT: The expanded topology map with this computer, at least two servers, a cloud destination node, and a WireShield tunnel link drawn between two sites. -->
 
 ### Recent Activity and Upcoming Backups
@@ -351,7 +351,7 @@ The sidebar on the right leads with **Quick Actions**:
 - **Last Backup** and **Last Restore** cards show the most recent of each.
 - **Getting Started** appears until you have completed the basic onboarding steps, and disappears afterwards.
 
-![Recent Activity and Upcoming Backups](images/dashboard-activity-upcoming.png)
+![Recent Activity and Upcoming Backups](images/dashboard-activity-upcoming-89e0189d80.png)
 <!-- SCREENSHOT: Side-by-side crop of the Recent Activity table (mixed green success and red failure dots, plus one spinning "running" row) and the Upcoming Backups mini week calendar in the sidebar. -->
 
 ---
@@ -360,7 +360,7 @@ The sidebar on the right leads with **Quick Actions**:
 
 The hamburger button (☰) in the top-right corner opens the app menu.
 
-![App menu open](images/menu-open.png)
+![App menu open](images/menu-open-2304667094.png)
 <!-- SCREENSHOT: The slide-out menu panel open, showing the "Menu" header, the Navigation section with all five items (Dashboard, Setup Wizard, Backup Manager, View Logs, Settings) and the Appearance section below it. -->
 
 **Navigation**
@@ -398,14 +398,14 @@ Whenever something is actually running, an extra **In Progress** section appears
 
 This means you can close the Backup Manager and still keep an eye on a long transfer from anywhere in the app.
 
-![Menu — In Progress section](images/menu-in-progress.png)
+![Menu — In Progress section](images/menu-in-progress-250d42a9f5.png)
 <!-- SCREENSHOT: The menu panel with a backup running, so the In Progress section is visible — at least one backup card with its progress bar and Stop Backup button, ideally alongside a restore card showing View Restore and Cancel. -->
 
 ### Settings
 
 The Settings modal has five panels grouped under **Servers**, **Client**, **Network** and **System**:
 
-![Settings modal](images/settings-modal.png)
+![Settings modal](images/settings-modal-19f56a73cf.png)
 <!-- SCREENSHOT: Servers > Saved with all four groups visible. System contains Updates and Advanced. -->
 
 **Servers → Saved**
@@ -425,7 +425,7 @@ Your saved servers. For each one you can:
 | **Guided tours** | Show step-by-step guided tours for new features and views |
 | **Reset guided tours** | Available after you finish or skip any tour or dismiss a welcome screen. Resets all walkthroughs and welcome screens. With guided tours enabled, the Bulk Server Setup tour restarts when you close Settings if the server list is empty. |
 
-![Settings — client display](images/settings-client-display.png)
+![Settings — client display](images/settings-client-display-0a08a7a9e7.png)
 <!-- SCREENSHOT: The Client > Display panel showing all four rows: the Server display format dropdown, the notification toasts and guided tours toggles, and the Reset guided tours button. -->
 
 **Network → Connection**
@@ -444,7 +444,7 @@ Below these, a **Discovery Timing** group holds two more values:
 | **Scan interval** | How often the app re-scans the network for servers | 2–60 seconds |
 | **Inactivity timeout** | How long a server may go unseen before it drops off the discovered list | 10–600 seconds |
 
-![Settings — network and connection](images/settings-network-connection.png)
+![Settings — network and connection](images/settings-network-connection-7b71b0fe45.png)
 <!-- SCREENSHOT: The Network > Connection panel showing the four setting rows with their toggles and inputs, plus the "Discovery Timing" heading below with the Scan interval and Inactivity timeout number fields. -->
 
 **System → Updates**
@@ -462,7 +462,7 @@ While a download runs, a progress bar and *"N% complete"* appear here. Release n
 
 To check **Houston Broadcaster**, select a saved server and click **Check for Server Updates**. This uses the saved administrator username and password. It shows the installed version and any newer version available without installing packages. Backup-only connections and SSH keys alone cannot run this check.
 
-![Settings — System > Updates](images/settings-updates.png)
+![Settings — System > Updates](images/settings-updates-838e637e0f.png)
 <!-- SCREENSHOT: System > Updates with the app version and the Houston Broadcaster version check result for a saved server. -->
 
 **System → Advanced**
@@ -495,7 +495,7 @@ Every step has **Back** and **Next** buttons at the bottom.
 
 An introduction explaining that balancing capacity, performance, and redundancy is complicated, and that this wizard applies 45Drives' best practices for you. Click **Next**.
 
-![Setup Wizard — Welcome](images/setup-01-welcome.png)
+![Setup Wizard — Welcome](images/setup-01-welcome-81134b16b7.png)
 <!-- SCREENSHOT: The Welcome step with the full intro text, the Houston Commander helper icon visible, and the Back / Next buttons at the bottom. -->
 
 ### Step 2: Unboxing
@@ -508,7 +508,7 @@ Insert your drives into the chassis.
 - If you are supplying your own drives, use drives of the same capacity wherever possible.
 - The storage bays are **caddiless for 3.5" drives**. 2.5" drives can be used, but they **require caddies**.
 
-![Setup Wizard — Unboxing](images/setup-02-unboxing.png)
+![Setup Wizard — Unboxing](images/setup-02-unboxing-b4517d4379.png)
 <!-- SCREENSHOT: The Unboxing step showing the "Insert Drives" diagram illustration and the caddiless-bay note. -->
 
 ### Step 3: Plug-In Power
@@ -542,7 +542,7 @@ Press the power button on the server. Give it a minute or two to boot before con
 
 This screen has two halves.
 
-![Setup Wizard — Discovered 45Drives Servers](images/setup-06-discovery.png)
+![Setup Wizard — Discovered 45Drives Servers](images/setup-06-discovery-975bab9097.png)
 <!-- SCREENSHOT: The full discovery step showing both columns: on the left the "Select a server" dropdown expanded with discovered entries in "ServerName (IP)" format, the "Connect manually via IP" field and Rescan Servers button; on the right the Username and Password fields with the eye toggle and the credentials note. -->
 
 **Left — finding the server**
@@ -565,7 +565,7 @@ This screen has two halves.
 
 Click **Next**. The button changes to **Installing…** while the app connects over SSH and installs the server components. Status messages appear as it works, and **Show detailed log (N lines)** expands the raw output if you want to watch exactly what is happening — click it again to hide it. If something goes wrong, a **Troubleshooting steps** section appears with a **?** icon you can hover for details.
 
-![Setup Wizard — installing server components](images/setup-06-installing.png)
+![Setup Wizard — installing server components](images/setup-06-installing-a6d109b7e6.png)
 <!-- SCREENSHOT: The discovery step mid-install: the Next button showing "Installing…", a spinner and a progress status message. If possible, a second variant showing the "Troubleshooting steps" error state. -->
 
 When installation finishes, the app opens the server's **Super Simple Setup** wizard directly inside the app window.
@@ -589,7 +589,7 @@ Two cards are presented:
 
 Below the cards, **Learn About Our Best Practice Storage Architecture** explains how ZFS, Samba, and client backups fit together, with a **Watch the Video** button.
 
-![Choose Setup — Simple or Custom](images/sss-00-choose-setup.png)
+![Choose Setup — Simple or Custom](images/sss-00-choose-setup-e519c974bf.png)
 <!-- SCREENSHOT: The "Set Up Your Server" screen with both cards side by side — SIMPLE with its "Recommended" badge and CUSTOM with its "Advanced" badge — plus the best-practice learning section and Watch the Video button underneath. -->
 
 Choose **SIMPLE** unless you have a specific reason to override the defaults. The Simple path produces a correctly configured, production-ready server.
@@ -626,19 +626,19 @@ Two optional security controls sit below the fields. Both are **off** by default
 
 A live **Folder Preview** shows exactly how the share will appear in Windows File Explorer — for example `\\myserver.local\data`.
 
-![Simple Setup — Storage Server Set Up](images/sss-simple-01-server-setup.png)
+![Simple Setup — Storage Server Set Up](images/sss-simple-01-server-setup-2dffc79398.png)
 <!-- SCREENSHOT: The "Storage Server Set Up" step with all fields filled in: Server Name, User Name, Password and Confirm Password (masked, eye icons visible), the unticked "Change Root Password?" and "Disable Root SSH" checkboxes, Network Folder Name, and the Folder Preview graphic showing \\servername.local\foldername. -->
 
 When you click **Next**, a confirmation dialog appears reminding you to save your credentials. Click **OK, Proceed** if you have already recorded them, or **Back** to go store them first.
 
-![Save your credentials confirmation dialog](images/sss-simple-01-credentials-confirm.png)
+![Save your credentials confirmation dialog](images/sss-simple-01-credentials-confirm-11dc870e68.png)
 <!-- SCREENSHOT: The modal warning the user to save their username, password and especially the root password, with the "OK, Proceed" and "Back" buttons. -->
 
 #### Simple Step 2: Storage Drive Summary
 
 *"Based on the quantity of storage drives you installed in the server, we will setup the storage array with a balance of capacity, performance, and redundancy."*
 
-![Simple Setup — Storage Drive Summary](images/sss-simple-02-drive-summary.png)
+![Simple Setup — Storage Drive Summary](images/sss-simple-02-drive-summary-7895d9474e.png)
 <!-- SCREENSHOT: The full Storage Drive Summary step: the 3D chassis drive canvas on the left with one drive selected/highlighted, the Drive Properties panel populated on the right, the green "No issues found." Issues panel, and the planned pool layout below with its per-group redundancy lines and total usable capacity. -->
 
 **Left panel — the drive view.** A 3D representation of your chassis with every drive bay. Click a drive to inspect it. The view refreshes automatically every few seconds, so if a drive is missing, reseat it and watch it appear.
@@ -655,7 +655,7 @@ When you click **Next**, a confirmation dialog appears reminding you to save you
 | **Full erase** | Every block on the drive is overwritten. Secure, but can run for **hours** on large hard drives and cannot be safely interrupted. |
 | **Quick wipe** | Removes partition tables and filesystem signatures only. Fast. |
 
-![Choose a wipe method](images/sss-simple-02-wipe-method.png)
+![Choose a wipe method](images/sss-simple-02-wipe-method-a0569c3f9b.png)
 <!-- SCREENSHOT: The Wipe Method modal showing both options — Full erase and Quick wipe — with their descriptions and the confirm/cancel buttons. -->
 
 **Planned pool layout.** Below the drive view the wizard spells out exactly what it intends to build. You do not choose a RAID level here — Simple setup builds a single storage pool from every detected drive and picks the redundancy level to match the drive count:
@@ -688,7 +688,7 @@ The screen shows your configuration in columns:
 - **Samba Summary** — share name, path, permissions, and who has access.
 - **Storage ZFS Summary** — pool name, available capacity, each virtual device with its type and redundancy, and the dataset name.
 
-![Simple Setup — Summary](images/sss-simple-03-summary.png)
+![Simple Setup — Summary](images/sss-simple-03-summary-c4f6494137.png)
 <!-- SCREENSHOT: The Summary step showing the System Summary column (with the masked password and eye toggle) and the Samba and Storage ZFS Summary panels, plus the orange data-loss warning banner at the bottom and the Complete Setup button. -->
 
 > **Warning:** Completing this setup will delete any pre-existing pools and shares on the system. If you have done ZFS or Samba configuration outside of this application, you may lose data. If you have not, disregard this warning and continue.
@@ -715,7 +715,7 @@ The Custom path is six steps and gives you control over every option. Choose it 
 | **Disable Root SSH** | Optional extra hardening. Blocks remote SSH logins as root; your admin user can still use `sudo`. | Off |
 | **Sync Time via NTP** | Keeps the server clock accurate automatically. | On |
 
-![Custom Setup — Server Info](images/sss-custom-01-server-info.png)
+![Custom Setup — Server Info](images/sss-custom-01-server-info-c3d5fab291.png)
 <!-- SCREENSHOT: The "Custom Setup — Server Info" step with the two-column field grid: Server Name, Admin Username, Admin Password + Confirm, the Timezone dropdown open, the unticked Change Root Password and Disable Root SSH checkboxes, and the ticked Sync Time via NTP checkbox. -->
 
 #### Custom Step 2: ZFS Configuration
@@ -736,7 +736,7 @@ The Custom path is six steps and gives you control over every option. Choose it 
 
 **Drive Selection** uses the same 3D chassis view alongside a table showing slot, model, serial, capacity, type, and health. The heading tracks your progress: *"Select Drives (4 selected, minimum 3)"*. An **Issues** section lists any problems, and a **Wipe all drives** option is available exactly as in the Simple path.
 
-![Custom Setup — ZFS drive selection](images/sss-custom-02-zfs-drives.png)
+![Custom Setup — ZFS drive selection](images/sss-custom-02-zfs-drives-a6de93b193.png)
 <!-- SCREENSHOT: The ZFS Configuration step showing the RAID Level dropdown and the "Use recommended" button, the 3D chassis canvas beside the drive table with checkboxes, and the "Select Drives (N selected, minimum M)" heading. -->
 
 **Storage Pool options**
@@ -765,7 +765,7 @@ The Custom path is six steps and gives you control over every option. Choose it 
 
 The first dataset is the primary one and maps to your Samba share. **+ Add Dataset** creates additional datasets inside the same pool, each with its own copy of the options above; the trash icon removes one.
 
-![Custom Setup — pool and dataset options](images/sss-custom-02-zfs-options.png)
+![Custom Setup — pool and dataset options](images/sss-custom-02-zfs-options-493a411881.png)
 <!-- SCREENSHOT: The expanded Storage Pool and Dataset configuration panels showing Pool Name, the four toggles (auto-expand, auto-replace, auto-trim, force create), Compression / Dedup / Record Size dropdowns, the dataset Name / Compression / Access Time / Case Sensitivity fields, and the "+ Add Dataset" button. -->
 
 #### Custom Step 3: Users & Groups
@@ -785,7 +785,7 @@ Click **+ Add User** for each additional account:
 | **Groups** | Tick any wizard-created group or existing system group |
 | **SSH Public Key** | Optional. Must be a valid `ssh-rsa`, `ssh-ed25519`, `ssh-dss`, or `ecdsa-sha2-*` key. |
 
-![Custom Setup — Users & Groups](images/sss-custom-03-users-groups.png)
+![Custom Setup — Users & Groups](images/sss-custom-03-users-groups-e8007d4fb4.png)
 <!-- SCREENSHOT: The Users & Groups step showing the Groups section with two groups added and the "+ Add Group" button, the highlighted Admin user block with its "Admin" badge, and one additional user expanded showing Username, Password, group checkboxes, and the SSH Public Key textarea. -->
 
 #### Custom Step 4: Samba Shares
@@ -798,7 +798,7 @@ Click **+ Add User** for each additional account:
 - Four toggles: **Guest access**, **Read only**, **Browseable**, **Inherit permissions**
 - **Access** — tick **All users**, or untick it and pick specific **Users** and **Groups**
 
-![Custom Setup — Samba Shares](images/sss-custom-04-samba.png)
+![Custom Setup — Samba Shares](images/sss-custom-04-samba-9643f556a8.png)
 <!-- SCREENSHOT: The Samba Shares step showing the locked Primary share (with its "Primary" badge and disabled name field), one additional share below it, the four permission toggles, and the Access section with "All users" unticked so the user and group checkboxes are visible. -->
 
 **Samba Credentials.** Samba passwords are separate from system passwords. By default, every user created in the previous step gets their system password set as their Samba password. Untick **Use same password as system account for all users** to manage them separately. Per-user Samba passwords can be set after setup through the Samba management interface.
@@ -817,7 +817,7 @@ Click **+ Add User** for each additional account:
 
 A full breakdown across columns: **System** (server name, admin user, password, timezone, whether the root password will be changed or left **Unchanged**, whether root SSH is **Enabled** or **Disabled**, and NTP), **Users & Groups**, **Samba** (workgroup, server string, log level, and each share), and the **Storage Pool** with expandable **Drives**, **Pool Options**, and **Dataset Options** panels.
 
-![Custom Setup — Summary](images/sss-custom-05-summary.png)
+![Custom Setup — Summary](images/sss-custom-05-summary-02bac1e9a3.png)
 <!-- SCREENSHOT: The Custom Summary step with all columns populated and at least one collapsible panel (e.g. "Drives" or "Pool Options") expanded, plus the orange data-loss warning banner and the Complete Setup button. -->
 
 The same data-loss warning appears at the bottom. Click **Complete Setup** when you are satisfied.
@@ -830,7 +830,7 @@ The same data-loss warning appears at the bottom. Click **Complete Setup** when 
 
 The wizard now applies everything, showing a live checklist. Each row displays ✔ when complete, ◉ while running, and ✖ if it fails.
 
-![Applying the configuration](images/sss-complete-progress.png)
+![Applying the configuration](images/sss-complete-progress-c793ca3f7e.png)
 <!-- SCREENSHOT: The "Setting Up Server" screen mid-run: several steps ticked green, one step showing the active spinner, and the remaining steps greyed out as pending. -->
 
 1. Storage Setup
@@ -857,10 +857,10 @@ The screen switches to **Setup failed.** and shows the reason. Two buttons appea
 
 Setup can also finish successfully but with non-fatal problems. In that case a **⚠ N warnings** section lists them, with its own **View Logs** button. The server is usable, but read the warnings before you rely on it.
 
-![Super Simple Setup — setup failed](images/sss-complete-failed.png)
+![Super Simple Setup — setup failed](images/sss-complete-failed-9ca00bbbd9.png)
 <!-- SCREENSHOT: The "Setting Up Server" screen in its failure state: earlier steps ticked green, the failed step marked ✖, the "Setup failed." heading with the error message beneath it, and the View Logs and Restart Services and Retry buttons. A second capture of the ⚠ warnings list would also be useful. -->
 
-![Super Simple Setup — setup log viewer](images/sss-setup-logs.png)
+![Super Simple Setup — setup log viewer](images/sss-setup-logs-aed5eb1580.png)
 <!-- SCREENSHOT: The Setup Logs modal opened from View Logs, showing the raw setup output with the failing command visible. -->
 
 > **Important:** If you changed the Server Name, the server reboots after setup to finalise the hostname change. This is normal — wait a minute and reconnect.
@@ -881,7 +881,7 @@ Three buttons finish the flow:
 
 All three trigger the reboot first if you changed the Server Name.
 
-![Setup complete — what happens next](images/sss-complete-next-steps.png)
+![Setup complete — what happens next](images/sss-complete-next-steps-bf9f6faca8.png)
 <!-- SCREENSHOT: The completed setup screen showing all steps ticked green, the success message, and the Return to Dashboard, Configure Backups and Setup More Storage Servers buttons. -->
 
 ---
@@ -894,7 +894,7 @@ If you are deploying several servers at once, use **Setup Multiple Servers** fro
 
 The first-run tour starts at **Add Server** and uses temporary examples. **Finish** or **Skip tour** removes the examples. Click **Add Server** to start your own batch. Once you enter the server address, SSH username and password or key, **Connect & Probe Disks** highlights the next step. Use **Back to Dashboard** at the upper left to leave setup.
 
-![Bulk Server Setup](images/bulk-setup-overview.png)
+![Bulk Server Setup](images/bulk-setup-overview-1e11cdc721.png)
 <!-- SCREENSHOT: The Bulk Server Setup page with three server cards added, the Import Template / Export Template buttons in the header, the "+ Add Server" dashed button, and the sticky action bar at the bottom showing the done / failed / currently-running counters. -->
 
 **Global Defaults** (shown once you add more than one server) let you fill in values shared by every machine. The panel header spells out how it behaves: *"Overwrites every server in the batch; blank fields are left untouched."*
@@ -909,7 +909,7 @@ The first-run tour starts at **Add Server** and uses temporary examples. **Finis
 
 Click **Apply to all servers** to push the defaults into every server card in the batch. This overwrites whatever is already in those fields, so leave a field blank if you want to leave that field untouched on each server. The same Snapshot History choice is also available per server on each card, if one machine needs a different policy.
 
-![Bulk Setup — Global Defaults](images/bulk-setup-global-defaults.png)
+![Bulk Setup — Global Defaults](images/bulk-setup-global-defaults-4c6a2921c9.png)
 <!-- SCREENSHOT: The Global Defaults panel showing the SSH and SMB username/password fields, the expanded "Advanced: Use SSH Key" section with the key path, Browse button and passphrase field, the quick-wipe checkbox, the Snapshot History dropdown, and the "Apply to all servers" button. -->
 
 Use **+ Add Server** to add a card for each machine, and fill in whatever differs per server. A sticky action bar at the bottom tracks progress: total servers, how many are **done** (green), how many **failed** (red), and which one is currently running. **Parallel mode** is on by default and sets up several servers at once (three at a time); turn it off to go one at a time if you want to watch each server. Anything that fails can be retried on its own with **Retry Failed** once the batch finishes — you do not have to re-run the whole batch.
@@ -928,7 +928,7 @@ A server that fails to probe is skipped rather than blocking the batch — the r
 
 Open a server's management page from the Dashboard by hovering its row in **Saved Servers** and clicking the **gear icon**, or by double-clicking the row. The header shows the server name, `username@host · ip`, and a status dot — green when online, grey when offline.
 
-![Server Management](images/server-management-overview.png)
+![Server Management](images/server-management-overview-6c656c65b6.png)
 <!-- SCREENSHOT: The Server Management page for a connected server, showing the header with the name, username@host · ip subtitle and green status dot, the Edit and Refresh buttons, the full six-tab bar, and the Storage tab content. -->
 
 | Control | Purpose |
@@ -947,10 +947,10 @@ Anything that removes or overwrites something already on the server is treated a
 
 The password is checked against the server itself, not against anything cached locally. Once it is accepted, admin access stays unlocked for **five minutes** so a run of related edits does not prompt you over and over. While it is unlocked an amber **Admin unlocked `<time remaining>`** badge sits in the page header — hover it for *"Destructive actions will run without asking again for `<time>`. Click to lock now."* Click the badge to lock it again immediately.
 
-![Confirm Admin Password](images/server-manage-admin-gate.png)
+![Confirm Admin Password](images/server-manage-admin-gate-e940516038.png)
 <!-- SCREENSHOT: The Confirm Admin Password modal with its explanation text, the Admin Password field, the "Verified against the server itself. Stays valid for 5 minutes." note, and the Cancel / Confirm buttons. -->
 
-![Admin unlocked badge](images/server-manage-admin-unlocked.png)
+![Admin unlocked badge](images/server-manage-admin-unlocked-1ccf3d8744.png)
 <!-- SCREENSHOT: Close crop of the Server Management header with the amber "Admin unlocked 4m 32s" badge and its open-padlock icon sitting beside the Edit and Refresh buttons. -->
 
 The changes that trigger the prompt are:
@@ -970,7 +970,7 @@ A server added with **Connect for Backup Only** has no administrator credential 
 
 If you do have the admin login, **Add Admin Credentials** promotes the entry to a fully managed server.
 
-![Server Management — backup-only server](images/server-manage-backup-only.png)
+![Server Management — backup-only server](images/server-manage-backup-only-cd1b1027a7.png)
 <!-- SCREENSHOT: The Server Management page for a backup-only server: no tab bar, the "You don't have admin access to this server" card with its explanation, and the Add Admin Credentials button. -->
 
 ### The Tabs
@@ -1010,7 +1010,7 @@ Reached from **Manage Connections** on the Dashboard's Saved Servers card.
 
 *"Manage saved server logins. Stored securely on this device."*
 
-![Manage Connections — credential vault](images/manage-connections.png)
+![Manage Connections — credential vault](images/manage-connections-2b9e13a045.png)
 <!-- SCREENSHOT: The Manage Connections page showing the four summary counters across the top, the search box and the All / Active / Stale / Orphaned filter buttons, and two host groups expanded with several credential rows each. -->
 
 Four counters sit at the top:
@@ -1034,7 +1034,7 @@ Search by host, username, or label, and filter by **All**, **Active**, **Stale**
 
 Open the Backup Manager from **Manage Backups** on the Dashboard, or **Backup Manager** in the menu. The first time you open it you see a welcome screen: *"Welcome to the Backup Manager."*
 
-![Backup Manager welcome screen](images/backup-manager-welcome.png)
+![Backup Manager welcome screen](images/backup-manager-welcome-81d0314d23.png)
 <!-- SCREENSHOT: The first-run Backup Manager welcome screen with the "Welcome to the Backup Manager" heading and its getting-started content. -->
 
 The Backup Manager has two tabs, and understanding the difference is the key to the whole product:
@@ -1048,7 +1048,7 @@ Use **Local Backups** to protect the laptop or workstation you are sitting at. U
 
 A **Dashboard** button returns you to the main dashboard, and a gear icon opens Settings from either tab.
 
-![Backup Manager tab bar](images/backup-manager-tabs.png)
+![Backup Manager tab bar](images/backup-manager-tabs-ae31b7e39c.png)
 <!-- SCREENSHOT: Close crop of the Backup Manager header showing the Dashboard button, the Local Backups / Remote Backups segmented tab bar with Local active, the New Backup button on the right, and the Settings gear icon. -->
 
 ---
@@ -1070,7 +1070,7 @@ On the **Local Backups** tab, click **New Backup** to open the four-step wizard.
 
 In **Custom** mode each folder gets a calendar button so you can set its schedule individually.
 
-![Local backup — Create Backup Task](images/local-backup-01-create-task.png)
+![Local backup — Create Backup Task](images/local-backup-01-create-task-6e61f8a146.png)
 <!-- SCREENSHOT: The Create Backup Task step showing the Back Up Location dropdown (\\Server\Share) with its refresh icon, the Simple/Custom Schedule Type toggle, the Backup Interval dropdown, and two or three selected folders in the list with their name inputs, calendar and remove buttons. -->
 
 Selected folders appear in a list. For each one you can type a friendly **backup name**, see the source path, open the **schedule editor**, or **remove** it.
@@ -1093,7 +1093,7 @@ The destination is shown as `\\ServerName\Share`. Enter the **Username** and **P
 
 If the credentials are wrong you will see *"Invalid credentials. Please check your username and password."*
 
-![Local backup — Samba Login](images/local-backup-02-samba-login.png)
+![Local backup — Samba Login](images/local-backup-02-samba-login-f14548c55d.png)
 <!-- SCREENSHOT: The Samba Login step showing the lock icon and heading, the "Destination: \\ServerName\Share" line, the Username and Password fields with the eye toggle, and the credential-storage note. A second variant with the red "Invalid credentials" banner would be useful. -->
 
 > **Note:** Your login details are stored securely on this computer and are used only to connect to the server during backups.
@@ -1104,10 +1104,10 @@ If the credentials are wrong you will see *"Invalid credentials. Please check yo
 
 The screen lists the **Backup Location** and every **Backup Task** with its source folder, frequency, and next start time.
 
-![Local backup — Summary](images/local-backup-03-summary.png)
+![Local backup — Summary](images/local-backup-03-summary-1ef58c007c.png)
 <!-- SCREENSHOT: The Summary step showing the Backup Location line and the scrollable list of task cards, each with Source, Frequency and Starts values. -->
 
-![Local backup — Summary on macOS](images/local-backup-03-summary-macos.png)
+![Local backup — Summary on macOS](images/local-backup-03-summary-macos-5e3b2b168f.png)
 <!-- SCREENSHOT: The same Summary step captured on macOS, showing the first-run admin-password notice, the permission notice, and the amber "Full Disk Access required" box with its Open Full Disk Access settings button and the StorageWizardBackup path. -->
 
 Platform-specific notices appear here:
@@ -1127,7 +1127,7 @@ Four separate things happen on macOS, and they are easy to confuse because they 
 
 The first time you create a Local Backup on a `.dmg` install, the app installs the background backup service, which needs administrator rights.
 
-![macOS admin password prompt](images/local-backup-macos-admin-password.png)
+![macOS admin password prompt](images/local-backup-macos-admin-password-106c344276.png)
 <!-- SCREENSHOT: The macOS authentication dialog reading "osascript wants to make changes. Enter your password to allow this." over the wizard's Congratulations step. -->
 
 The dialog is titled **osascript** rather than 45Drives — that is macOS naming the helper the installer runs, and it is expected. Enter your password and click **OK**. This is asked once; later backups do not repeat it. If you installed with the `.pkg`, the service was installed by the installer and you will not see this at all.
@@ -1136,7 +1136,7 @@ The dialog is titled **osascript** rather than 45Drives — that is macOS naming
 
 Right after the background service is installed — during the `.pkg` install, or at your first backup if you used the `.dmg` — macOS shows a notification in the corner of the screen.
 
-![macOS Background Items Added notification](images/local-backup-macos-background-items.png)
+![macOS Background Items Added notification](images/local-backup-macos-background-items-a860c40108.png)
 <!-- SCREENSHOT: The macOS "Background Items Added" notification reading "Software from 'Protocase Incorporated' added items that can run in the background." -->
 
 It reads *"Software from 'Protocase Incorporated' added items that can run in the background."* **Protocase Incorporated is the correct name** — Protocase is 45Drives' parent company and the certificate the app is signed with, so the notification will not say 45Drives. Nothing is required of you; the notification is informational and disappears on its own. The item it refers to is the backup service, and you can see it listed under **System Settings → General → Login Items & Extensions**.
@@ -1145,7 +1145,7 @@ It reads *"Software from 'Protocase Incorporated' added items that can run in th
 
 When you click **Next** on the Summary step, the app deliberately reaches for the backup share and for each folder you chose. That makes macOS raise its permission prompts there and then, while you are sitting in front of the wizard.
 
-![macOS network volume permission prompt](images/local-backup-macos-access-volume.png)
+![macOS network volume permission prompt](images/local-backup-macos-access-volume-feb727c295.png)
 <!-- SCREENSHOT: The macOS TCC prompt reading "45Drives-Storage-Wizard.app would like to access files on a network volume." with Don't Allow and Allow buttons. -->
 
 Click **Allow**. Backups cannot write to the server without it. You may also see prompts for Desktop, Documents or Downloads if you selected folders there; click **Allow** on each.
@@ -1160,7 +1160,7 @@ This step is only needed when a backup source lives in a folder macOS protects: 
 
 **macOS provides no way for an application to ask for Full Disk Access.** There is no prompt, and no amount of clicking **Allow** elsewhere will grant it. It has to be switched on manually, once.
 
-![macOS Full Disk Access list](images/local-backup-macos-FDA.png)
+![macOS Full Disk Access list](images/local-backup-macos-FDA-2960fb09a1.png)
 <!-- SCREENSHOT: System Settings → Privacy & Security → Full Disk Access with StorageWizardBackup highlighted in the list and its toggle switched on — the state you are aiming for. -->
 
 `StorageWizardBackup` appears in the Full Disk Access list on its own, **with the toggle off**. The backup service checks its own permission each time it wakes, and that check is what makes macOS list it. Seeing the entry there does not mean it has been granted — you have to flick the switch. The screenshot above shows the finished state, with the switch on.
@@ -1179,12 +1179,12 @@ If a grant is needed, the **Congratulations** step at the end of the wizard says
 
 All tasks are configured and your data is now protected by scheduled backups.
 
-![Local backup — Congratulations](images/local-backup-04-complete.png)
+![Local backup — Congratulations](images/local-backup-04-complete-4147bfc255.png)
 <!-- SCREENSHOT: The completion step showing the ticked progress steps, the "Complete! Your Backup Plan is Now Active." message, and the "Go to Dashboard" and "Go To Backup Manager" buttons. -->
 
 On macOS, if any folder you chose is one macOS protects and the backup service has not been granted Full Disk Access yet, this step also carries a **One more step — turn on Full Disk Access** notice with the same button described above. It is the last reminder you get before you leave the wizard, so deal with it now rather than discovering it from a backup that never ran.
 
-![Local backup — Congratulations on macOS](images/local-backup-04-complete-macos.png)
+![Local backup — Congratulations on macOS](images/local-backup-04-complete-macos-dabc76845e.png)
 <!-- SCREENSHOT: The same completion step on macOS with the amber "One more step — turn on Full Disk Access" panel, its Open Full Disk Access settings button, and the StorageWizardBackup path. -->
 
 > **Important:** Backups require both this computer and the backup server to be powered on at the scheduled times. A laptop that is asleep will not back up.
@@ -1200,7 +1200,7 @@ The Local Backups tab shows a table of every task. The columns are **Name**, **U
 
 Select one or more tasks to enable the action buttons:
 
-![Local Backups task list](images/local-backup-task-list.png)
+![Local Backups task list](images/local-backup-task-list-78d08289c2.png)
 <!-- SCREENSHOT: The Local Backups tab with four or five tasks listed, one row selected so the Run Now / View-Restore / Edit / Logs / Delete action buttons are enabled, and the Refresh icon visible. -->
 
 | Action | Description |
@@ -1229,7 +1229,7 @@ Deletion can stop partway through if a folder is in use or the server denies acc
 
 If Windows cannot start the progress helper, the task runs Robocopy directly and logs a warning. In this mode, **File progress** refers to the current file, not the entire backup.
 
-![Local backup progress panel](images/local-backup-progress.png)
+![Local backup progress panel](images/local-backup-progress-1febdeb18c.png)
 <!-- SCREENSHOT: The bottom progress panel showing two or three running backups, each with its name, a partially-filled progress bar, a percentage, and the ✕ dismiss button. Include one row with the indeterminate animated bar if possible. -->
 
 ---
@@ -1251,7 +1251,7 @@ The **Backups / Restore / Snapshots** switcher stays greyed out until you are co
 
 > **Important:** Both rows have a gear icon and they open different things. The **top** gear opens the desktop app's Settings — saved servers, display, connection, and log retention. The **lower** gear, beside the refresh icon, opens [Remote Backup Settings](#remote-backup-settings) with the retry and status-refresh options.
 
-![The two Remote Backups toolbars](images/remote-two-toolbars.png)
+![The two Remote Backups toolbars](images/remote-two-toolbars-aa211bb2e7.png)
 <!-- SCREENSHOT: The top of the Remote Backups tab with both rows visible and each gear icon called out — the upper row showing Dashboard, the two tabs, the server dropdown, Connect / Disconnect / Forget and Restore / Snapshots / gear, and the lower scheduler row showing New Backup / Delete Tasks / refresh / gear / bell. -->
 
 ### Connecting to a Server
@@ -1263,12 +1263,12 @@ The **Backups / Restore / Snapshots** switcher stays greyed out until you are co
 | **Disconnect** | Ends the session |
 | **Forget** | Deletes the saved credential for this server |
 
-![Remote Backups — connecting to a server](images/remote-connect-server.png)
+![Remote Backups — connecting to a server](images/remote-connect-server-02c15412d2.png)
 <!-- SCREENSHOT: The Remote Backups toolbar with the "Select Server…" dropdown open, showing a Favorites group above a Discovered group, and the Connect / Disconnect / Forget buttons beside it. -->
 
 Clicking **Connect** opens a login dialog asking for **Username** and **Password**. You can also tick **Authenticate with SSH private key** and supply a key path and optional **Key Passphrase**.
 
-![Server login dialog](images/remote-server-login-modal.png)
+![Server login dialog](images/remote-server-login-modal-34d88a2cbc.png)
 <!-- SCREENSHOT: The server login modal showing the Username and Password fields and the "Authenticate with SSH private key" section expanded with the key path field, Browse button and Key Passphrase field. -->
 
 If no server is selected you will see *"Select a server above to view remote backups."*
@@ -1291,19 +1291,19 @@ Once connected, the server's backup tasks load into a table:
 
 The footer summarises the list — for example *"6 tasks · 1 running · 2 disabled"*.
 
-![Remote backup task list](images/remote-task-list.png)
+![Remote backup task list](images/remote-task-list-8e7016c336.png)
 <!-- SCREENSHOT: The populated remote task table showing all columns — Name, Type badges (Server-to-Server, Cloud Backup, ZFS to ZFS Backup), the two-line Source/Dest details, plain-English Schedule text, coloured Status dots including one blue running task, Last Run values, and the Enabled toggles — with the footer summary line visible. -->
 
 When there are no tasks: *"No remote backup tasks found"* and *"Click New Backup above to create one."*
 
-![Remote backups — empty state](images/remote-task-list-empty.png)
+![Remote backups — empty state](images/remote-task-list-empty-76a570c4d1.png)
 <!-- SCREENSHOT: The empty-state panel with the "No remote backup tasks found" heading and the "Click New Backup above to create one." hint. -->
 
 ### Creating a Backup Task
 
 Click **New Backup**. The **Create Backup Task** screen has two columns: parameters on the left, schedule on the right.
 
-![Create Backup Task](images/remote-create-task.png)
+![Create Backup Task](images/remote-create-task-52ee620350.png)
 <!-- SCREENSHOT: The Create Backup Task screen in its two-column layout — left column with Task Name filled in and the Task Template dropdown open showing all three options, right column with the Schedule Task panel. -->
 
 **Task Name** — letters, numbers, and underscores. Spaces are converted to underscores when you save. Names must be unique; the field turns red with a warning icon if the name is taken or invalid.
@@ -1332,7 +1332,7 @@ Below the template selector, the **Parameters** section changes to match your ch
 
 While the folder list loads you see *"Discovering your folders…"*. If discovery fails, the error appears with *"You can still type a path manually below."* and a **Retry** button.
 
-![Rsync task parameters](images/remote-params-rsync.png)
+![Rsync task parameters](images/remote-params-rsync-f55be0e60f.png)
 <!-- SCREENSHOT: The Rsync Parameters cards — "What do you want to copy?" with the From (Source) dropdown populated and the Scope / Full Path / User line beneath it, the To (Target) path field, and the "Copy to another server (optional)" card below showing the Server address, User and Password fields with the Connect Off-Site Server and Test Connection (SSH) buttons in its header. -->
 
 **Copy to another server (optional)** — *"Leave 'Server address' empty to copy on this machine."*
@@ -1370,7 +1370,7 @@ The first time you point a task at a tunnelled server, a **First-time setup** pa
 
 **Where do you want to copy it to?** — *"Choose where it will live in the cloud."* Type the **Cloud folder** path inside the selected account, for example `my-bucket/backups/`.
 
-![Cloud Backup task parameters](images/remote-params-cloud.png)
+![Cloud Backup task parameters](images/remote-params-cloud-ac6761e84c.png)
 <!-- SCREENSHOT: The Cloud Backup Parameters cards stacked — "What do you want to copy?" with the Local folder dropdown, "Choose your cloud account" with an account selected and its provider logo plus the Add/Manage Cloud Accounts button, "How should we transfer?" with the three Copy / Sync / Move radio tiles and their descriptions, and "Where do you want to copy it to?" with the Cloud folder field filled in. -->
 
 #### Parameters — ZFS Backup (Server-to-Server)
@@ -1379,14 +1379,14 @@ When you pick the ZFS template, an information panel explains:
 
 > **ZFS Backup** uses ZFS replication to send only the changes (incremental snapshots) since the last backup — much faster than copying everything each time. It also preserves exact file permissions, timestamps, and metadata. Recommended when both servers use ZFS storage.
 
-![ZFS Backup information panel](images/remote-task-type-zfs-info.png)
+![ZFS Backup information panel](images/remote-task-type-zfs-info-68e33bb90e.png)
 <!-- SCREENSHOT: The blue "ZFS Backup" information callout shown after selecting the ZFS template, with its full explanatory text. -->
 
 **Which folder do you want to back up?** — *"Pick the ZFS pool and dataset (folder) on this server that you want to protect."* Choose a **Pool**, then a **Dataset (Folder)**.
 
 **Where should the backup go?** — *"Enter the backup server details and pick the destination ZFS pool and dataset."* Fill in **Server address**, **User**, and **Port**, then choose the **Destination Dataset**. This card carries the same **Connect Off-Site Server** and **Test Connection (SSH)** buttons in its header.
 
-![ZFS task parameters](images/remote-params-zfs.png)
+![ZFS task parameters](images/remote-params-zfs-33a5295797.png)
 <!-- SCREENSHOT: The ZFS Parameters cards — "Which folder do you want to back up?" with the Pool and Dataset (Folder) dropdowns, and "Where should the backup go?" with the Server address / User / Port fields, the Destination Dataset picker, and the Connect Off-Site Server and Test Connection (SSH) buttons in the header. -->
 
 > **Tip:** If the destination server is at another location, use the **Connect Off-Site Server** button to set up a WireShield link first. See [Off-Site Backups with WireShield](#14-off-site-backups-with-wireshield).
@@ -1414,7 +1414,7 @@ An interactive month calendar highlights the days the task will run in green. Us
 
 New tasks default to **hourly**, starting at the top of the next hour.
 
-![Schedule Task panel with calendar preview](images/remote-schedule-calendar.png)
+![Schedule Task panel with calendar preview](images/remote-schedule-calendar-99ce9bd289.png)
 <!-- SCREENSHOT: The Schedule Task panel with Backup Frequency set to Daily, all four of Start Day / Start Month / Start Hour / Start Minute filled in and active, the Start date/time line and the plain-English preview below them, and the month calendar with the matching days highlighted green and the Prev / Next buttons visible. The Hourly variant, with Start Day and Start Month greyed out, is already visible in remote-create-task.png. -->
 
 > **Note:** If you pick a day that does not exist in a given month (for example the 31st in February), you will see *"Selected day is invalid for this month. Adjusted to last valid day."*
@@ -1430,7 +1430,7 @@ Select a task in the list to enable the action buttons.
 | **Run Now** | Confirms *"Do you wish to run this task now?"*, then starts the task immediately. Status changes to running and Last Run shows *"Running now…"*. |
 | **Stop** | Only appears for a running task. Confirms *"Do you wish to stop this task now?"* |
 
-![Run Task confirmation](images/remote-run-now-confirm.png)
+![Run Task confirmation](images/remote-run-now-confirm-475328696a.png)
 <!-- SCREENSHOT: The "Run Task" confirmation dialog with the text "Do you wish to run this task now?" and its confirm / cancel buttons. -->
 
 When a task finishes you get a notification:
@@ -1440,7 +1440,7 @@ When a task finishes you get a notification:
 
 While tasks are running, a progress strip appears at the bottom of the list: *"N backups in progress"*, with a progress bar per task showing a phase label and percentage — for example *"Uploading — 45.3%"*. Tasks that cannot report a percentage show an animated bar and *"Running…"*.
 
-![Remote backup progress strip](images/remote-progress-strip.png)
+![Remote backup progress strip](images/remote-progress-strip-b6584da3a0.png)
 <!-- SCREENSHOT: The "N backups in progress" strip at the bottom of the remote task list, showing one task with a phase label and percentage (e.g. "Uploading — 45.3%") and another with the indeterminate animated bar reading "Running…". -->
 
 ### Editing, Disabling, and Deleting Tasks
@@ -1456,21 +1456,21 @@ While tasks are running, a progress strip appears at the bottom of the list: *"N
 
 **Delete Tasks** switches the list into batch mode. Checkboxes replace the selection radio buttons and a header checkbox selects all. Choose your tasks and click **Delete (N)**. You will be asked to confirm: *"Are you sure you want to delete N tasks? This will stop and remove each task."* Progress is shown as *"Deleting (2/5)…"*, and the result is reported when it finishes.
 
-![Batch delete mode](images/remote-batch-delete.png)
+![Batch delete mode](images/remote-batch-delete-78bcf8ba37.png)
 <!-- SCREENSHOT: The remote task list in batch-delete mode showing per-row checkboxes, the select-all header checkbox, three rows ticked, and the "Delete (3)" button enabled. -->
 
 ### Viewing Logs
 
 Select a task and click **Logs** to open its execution history — every run with its timestamp, status, and output. This is the first place to look when a backup fails.
 
-![Remote task logs](images/remote-logs.png)
+![Remote task logs](images/remote-logs-44ce8a598f.png)
 <!-- SCREENSHOT: The log viewer modal for a remote task showing several run entries with timestamps, status labels, and expanded command output including at least one failure. -->
 
 ### Remote Backup Settings
 
 Click the gear icon in the **lower** toolbar — the Task Scheduler row, beside the refresh icon — to open **Settings**. Hovering it shows a **Settings** tooltip. (The gear at the far right of the *top* toolbar opens the desktop app's own Settings instead.)
 
-![Remote backup settings](images/remote-settings.png)
+![Remote backup settings](images/remote-settings-c160bbcc43.png)
 <!-- SCREENSHOT: The remote backup Settings modal showing the Retry on Failure section with its two fields and the "Apply to Existing Backups" button, and the Status Refresh Fast / Normal / Slow presets with Normal selected. -->
 
 **Retry on Failure** — *"If a backup fails, it can automatically try again before giving up."*
@@ -1502,7 +1502,7 @@ The left panel, **Your accounts**, lists everything you have saved, with a provi
 
 The right panel starts with *"Select an account on the left to manage it, or click Add to create a new one."*
 
-![Cloud Accounts](images/cloud-accounts-list.png)
+![Cloud Accounts](images/cloud-accounts-list-f2e294bece.png)
 <!-- SCREENSHOT: The Cloud Accounts screen with the left "Your accounts" panel listing three saved accounts (each with its provider logo, account name and provider type), the search box and Add button, and the right panel showing the "Select an account on the left…" empty message. -->
 
 ### Supported Providers
@@ -1527,7 +1527,7 @@ The right panel starts with *"Select an account on the left to manage it, or cli
 | **IDrive e2** | Access Key ID, Secret Access Key, endpoint |
 | **Storj** | Access grant, or satellite address, API key, and passphrase |
 
-![Choosing a cloud provider](images/cloud-accounts-choose-provider.png)
+![Choosing a cloud provider](images/cloud-accounts-choose-provider-7d7e4a6bb3.png)
 <!-- SCREENSHOT: The "Choose a provider" step showing the three quick sign-in tiles (Dropbox, Google Drive, Google Cloud) with their logos, and the "Advanced: more providers" section expanded below showing the remaining provider tiles (Azure Blob, Backblaze B2, Amazon S3, Wasabi, Ceph, IDrive e2, Storj). -->
 
 ### Adding an Account with Sign-In (OAuth)
@@ -1541,7 +1541,7 @@ The right panel starts with *"Select an account on the left to manage it, or cli
 
 Privacy Policy and Terms of Service links are provided beside the sign-in button.
 
-![OAuth sign-in for a cloud account](images/cloud-accounts-oauth.png)
+![OAuth sign-in for a cloud account](images/cloud-accounts-oauth-d1809f324d.png)
 <!-- SCREENSHOT: The "Connect your account" panel with Dropbox selected, the account name field filled in, the "Authenticate with Dropbox" button, the Privacy Policy and Terms of Service links, and the Save Account button. -->
 
 > **Note:** If your browser blocks the pop-up, allow pop-ups for the app and try again.
@@ -1570,7 +1570,7 @@ Select an account on the left. The right panel shows **Account details** (name a
 
 Expand **Show parameters** to inspect or change the raw provider settings.
 
-![Editing a cloud account](images/cloud-accounts-edit.png)
+![Editing a cloud account](images/cloud-accounts-edit-1c41172fb0.png)
 <!-- SCREENSHOT: A selected cloud account in edit mode showing the Account details fields, the Authentication section with Reconnect and Reset OAuth, the expanded "Show parameters" list, and the Save Changes / Cancel Edit / Delete buttons. -->
 
 ---
@@ -1585,7 +1585,7 @@ You need WireShield whenever the backup destination is **not** on the same local
 
 Pairing uses a **6-character code**. One server creates the code, the other enters it, and the tunnel comes up. There are no long keys to copy and no configuration files to edit.
 
-![WireShield simple view](images/wireshield-simple-view.png)
+![WireShield simple view](images/wireshield-simple-view-6b19574782.png)
 <!-- SCREENSHOT: The WireShield simple view showing the "Off-Site Connections" page heading, the collapsed "Connect to an Off-Site Server" panel, and the "Off-Site Connections" list below it with one green Connected row, its Manage button, and the Refresh button. -->
 
 The page heading in this view is **Off-Site Connections**, with a gear icon in the header that opens WireShield's own settings. Everything you need is on this one page: a collapsible **Connect to an Off-Site Server** panel at the top, and the list of existing connections below it.
@@ -1637,7 +1637,7 @@ A detail box below the button explains the result. In the **Ready** state you wi
 | *"Could not determine public IP"* | The server cannot see its own public address. Check the internet connection. |
 | A WireGuard kernel module message | WireGuard is not loaded on the server. Follow the hint shown in the message. |
 
-![Check This Server result](images/wireshield-preflight-check.png)
+![Check This Server result](images/wireshield-preflight-check-deb18a57c0.png)
 <!-- SCREENSHOT: The "Check This Server" button with the green "Ready" label beside it and the detail box below showing the ready-to-pair message, with the amber port-forwarding notice directly underneath. A second variant showing the amber "Needs Attention" label with a failure message would also be useful. -->
 
 ### Pairing Two Servers
@@ -1658,7 +1658,7 @@ That banner is your way back. WireShield remembers the task you were editing, so
 
 Expand **Connect to an Off-Site Server** — *"Link this server to one at another location using a 6-character code."*
 
-![Choosing a pairing mode](images/wireshield-choose-mode.png)
+![Choosing a pairing mode](images/wireshield-choose-mode-708279b66a.png)
 <!-- SCREENSHOT: The expanded "Connect to an Off-Site Server" panel showing the "Name this connection" field filled with "offsite-backup", the "Code expires after" dropdown, and the two mode buttons — "Start Here — Create a Code" and "I Already Have a Code" — with their descriptions. -->
 
 **On the first server — create the code**
@@ -1675,7 +1675,7 @@ Expand **Connect to an Off-Site Server** — *"Link this server to one at anothe
 
 Leave this screen open. **Cancel** abandons the code if you change your mind.
 
-![Your Connection Code](images/wireshield-connection-code.png)
+![Your Connection Code](images/wireshield-connection-code-f730ae0e8f.png)
 <!-- SCREENSHOT: The "Your Connection Code" screen with the instruction line, the large 6-character code in monospace, the Copy Code button, the "Waiting for the other server to connect — code expires in M:SS (at HH:MM)" countdown line, and the Cancel button. -->
 
 **On the second server — enter the code**
@@ -1689,7 +1689,7 @@ Leave this screen open. **Cancel** abandons the code if you change your mind.
    You do **not** need to type the connection name on this side — it is copied from the first server for you.
 4. Click **Connect** (or press Enter). The button reads **Connecting…**.
 
-![Entering the connection code](images/wireshield-enter-code.png)
+![Entering the connection code](images/wireshield-enter-code-45b7f0de0a.png)
 <!-- SCREENSHOT: The "Enter the Code" screen with its instruction line, the large centred uppercase input showing a partially typed code (placeholder is ABC123), the Connect button, and the ← Back link. -->
 
 **Both servers**
@@ -1700,7 +1700,7 @@ A spinner appears with *"Setting up the secure connection…"*, then a green che
 
 Click **Done** to return.
 
-![Tunnel connected](images/wireshield-connected.png)
+![Tunnel connected](images/wireshield-connected-3db5b4b610.png)
 <!-- SCREENSHOT: The success screen with the large green checkmark, the "Connected" heading, the "The two servers are now linked…" message and the Done button. A second capture of the "Setting up the secure connection…" spinner state would also be useful. -->
 
 > **Note:** The tunnel is enabled at boot on both servers, so it survives reboots and power outages without any action from you.
@@ -1726,7 +1726,7 @@ Click a row to expand it. The first line is **This server** with this end's tunn
 
 > **Note:** Remote servers are usually listed under an automatically generated name like `peer-4PaQvxUb`, derived from that server's public key. If the server reported a hostname during pairing, that is shown instead. A server with no name at all appears as **Other server**.
 
-![Expanded off-site connection](images/wireshield-connections-list.png)
+![Expanded off-site connection](images/wireshield-connections-list-5aa451a752.png)
 <!-- SCREENSHOT: The Off-Site Connections list with one row expanded, showing the green dot and "Connected" label, the "N servers on the other end" count, the "This server" line with its 10.45.0.1 address, and a peer row with its auto-generated peer-XXXXXXXX name, tunnel IP and "Received … · Sent …" counters. -->
 
 **Refresh** re-checks status; it reads **Refreshing…** while it works. When there are no tunnels at all: *"No off-site connections yet — Use 'Connect to an Off-Site Server' above to link another server."*
@@ -1741,7 +1741,7 @@ Click a row to expand it. The first line is **This server** with this end's tunn
 | **Reconnect** | Restarts the tunnel — the first thing to try if a connection goes amber or red. Reads **Working…** while it runs. |
 | **Remove Connection** | Deletes the tunnel entirely |
 
-![Manage connection modal](images/wireshield-manage-modal.png)
+![Manage connection modal](images/wireshield-manage-modal-b249db2f81.png)
 <!-- SCREENSHOT: The "Manage offsite-backup" modal showing the Status and "Servers on the other end" count at the top, the "Servers on the other end" list with one peer, its tunnel IP and its red Remove button, and the Reconnect and Remove Connection buttons in the footer. -->
 
 ### Using the Tunnel in a Backup Task
@@ -1757,7 +1757,7 @@ If you opened WireShield some other way, expand the connection, note the remote 
 
 From that point on, every run of the task travels through the encrypted tunnel. Nothing else about the task changes.
 
-![Tunnel IP used in a backup task](images/wireshield-tunnel-ip-in-task.png)
+![Tunnel IP used in a backup task](images/wireshield-tunnel-ip-in-task-9170c3b61d.png)
 <!-- SCREENSHOT: Two-part capture — first the WireShield list in select mode showing the "Use This Connection" button and an expanded peer row with the "Use →" hint, then the remote backup task Parameters panel with the remote host field auto-filled with the tunnel IP. -->
 
 > **Tip:** Every tunnel also appears on the Dashboard's **Topology Map**, which is the quickest way to confirm at a glance that your off-site link is live.
@@ -1772,7 +1772,7 @@ On the **Local Backups** tab, select a task and click **View/Restore**. Click a 
 
 **Delete** removes the entire server backup after confirmation, including unchecked files. It leaves the scheduled task and local files intact.
 
-![Browsing a local backup](images/restore-local-browser.png)
+![Browsing a local backup](images/restore-local-browser-aa6c816073.png)
 <!-- SCREENSHOT: View/Restore with an expanded folder, several files checked, and Restore Selected and Delete visible. -->
 
 ### Restoring from a Remote Backup
@@ -1794,7 +1794,7 @@ The left panel lists files and folders. Click a folder to open it, use the `..` 
 
 If nothing appears you will see a prompt such as *"Select a backup task to browse remote files."* or *"No files found at this location."*
 
-![Remote restore — browsing backed-up files](images/restore-remote-browser.png)
+![Remote restore — browsing backed-up files](images/restore-remote-browser-736f4fdd30.png)
 <!-- SCREENSHOT: The Restore view showing the source dropdown (Server Backups / Cloud Backups), the backup task picker with a "→ host:path" entry, the breadcrumb trail, and the file list with the `..` row, several items ticked, the Select All / Deselect All buttons and the selected-count badge. -->
 
 **Choose where to restore**
@@ -1806,7 +1806,7 @@ The right panel is **Restore Destination**:
 | **Restore to Server** | Defaults to mounted ZFS data storage. Choose a discovered **Server destination path** or enter an absolute path within a mounted ZFS dataset. Tick **Restore to original path** to use the location they came from. To use a non-ZFS location, explicitly tick **Allow a custom path outside ZFS storage** and heed the boot-drive warning. Optionally tick **Create folder if it doesn't exist** and **Create as ZFS dataset** (which asks for a **Parent dataset**, for example `tank/data`). |
 | **Download to this Computer** | Saves the files locally. Click **Browse** to choose a **Download to** folder. |
 
-![Restore Destination panel](images/restore-destination-panel.png)
+![Restore Destination panel](images/restore-destination-panel-11ee2b2889.png)
 
 Server-side restores (cloud, server-to-server, and snapshot) and folder creation require mounted, writable ZFS data storage by default. Symlinks are resolved before checking the actual filesystem; a configured but unmounted dataset directory is not sufficient. The **Allow a custom path outside ZFS storage** option permits an explicitly selected final destination on another filesystem, including original-location restores. Such a destination can fill the server's boot drive and make the server unusable; check its backing filesystem and free space first. Paths must still be absolute and writable.
 
@@ -1817,7 +1817,7 @@ Downloads to this computer may use any local folder; only their server-side stag
 
 Start the restore. Progress is shown as *"Restoring…"* and then *"Restore Complete"*. A **Cancel** button is available while it runs; a cancelled restore is reported as cancelled rather than complete, and any failure is reported with the error.
 
-![Restore in progress](images/restore-progress.png)
+![Restore in progress](images/restore-progress-82eefeeefe.png)
 <!-- SCREENSHOT: The restore progress state showing the "Restoring…" label, a progress bar and the Cancel button. A second capture of the "Restore Complete" success state would also be useful. -->
 
 ### Snapshots
@@ -1834,7 +1834,7 @@ The left panel lists your **Datasets**. Select one to see its snapshots. A **New
 
 Snapshots that serve as replication anchors are marked, and hovering over the marker shows which tasks depend on them.
 
-![Snapshot manager](images/snapshots-manager.png)
+![Snapshot manager](images/snapshots-manager-8263c40e9e.png)
 <!-- SCREENSHOT: The snapshot manager with the Datasets list on the left, one dataset selected, the New Snapshot button in the header, and its snapshots listed on the right with timestamps and the Browse files / Rollback / Delete icons. Include at least one snapshot showing the replication-anchor marker. -->
 
 > **Warning:** **Rollback** discards every change made after the snapshot was taken. If you only need a few files, use **Browse files** instead.
@@ -1847,7 +1847,7 @@ Snapshots that serve as replication anchors are marked, and hovering over the ma
 
 The Storage Wizard checks for a new release shortly after startup, and when one is found a notification appears in the app. Nothing is downloaded or installed until you say so — the app will not download in the background on its own, and it will not install an update when you quit. Pre-release versions are never offered.
 
-![Update notification](images/update-notification.png)
+![Update notification](images/update-notification-f1e9f5d3f9.png)
 <!-- SCREENSHOT: The Update Available notification showing the version line, the release notes panel, and the Dismiss / Download Update buttons. -->
 
 The notification walks through four states:
@@ -1879,7 +1879,7 @@ Open **View Logs** from the menu, or **Logs** from Quick Actions. A **Log Viewer
 
 Passwords, tokens, and other secrets are automatically redacted before anything is written to disk.
 
-![Log viewer](images/log-viewer.png)
+![Log viewer](images/log-viewer-3190f03ae6.png)
 <!-- SCREENSHOT: The Log Viewer modal on the Client Logs tab, showing the "Log Viewer" heading and subtitle, the Refresh and Close (✕) icons in the header, the Client Logs / Server Logs tab bar, and a mix of info, warning and error entries with timestamps. -->
 
 The viewer has two tabs, plus a third that only appears when you opened it from a specific backup task:
@@ -1900,7 +1900,7 @@ On the **Server Logs** tab, a connection bar appears above the output:
 
 Server Logs reuses your current sign-in. If the server requires authentication, Storage Wizard tries the administrator password saved for that server in the encrypted vault, then any login available in the current session. If neither works, enter an administrator username and password in **Server Login Required**. A saved SMB password or SSH key alone does not sign you in to Server Logs.
 
-![Server logs tab](images/log-viewer-server.png)
+![Server logs tab](images/log-viewer-server-7d4fd60717.png)
 <!-- SCREENSHOT: The Log Viewer on the Server Logs tab, showing the Server dropdown, the Source dropdown expanded with its three options, and the Fetch Server Logs button. -->
 
 The **Refresh** icon in the header re-reads the current view, and the **✕** closes the viewer and returns you to what you were doing.
