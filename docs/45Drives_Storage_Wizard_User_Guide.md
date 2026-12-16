@@ -156,7 +156,9 @@ flowchart TD
 
 ### Software Installed on the Server During Setup
 
-When you connect to a server for the first time, the Storage Wizard adds the 45Drives package repository and installs three packages directly:
+When you connect for setup, the Storage Wizard checks for Super Simple Setup even if Houston Broadcaster is already running. If the module is missing, the Wizard installs it automatically using your SSH administrator account. If all required packages are current, the Wizard skips installation.
+
+On a fresh server, the Wizard adds the 45Drives package repository and installs three packages directly:
 
 | Package | Purpose |
 |---|---|
@@ -298,6 +300,8 @@ Two buttons sit in the card header:
 <!-- SCREENSHOT: The Add Server modal on its first step showing all three options stacked — Set Up New Server, Add Existing Backup Server, and Connect for Backup Only — each with its icon and subtitle. -->
 
 For **Add Existing Backup Server**, use an administrator account. Enter the SMB username and password separately, or select **Use the admin username and password for Samba** if both logins match. An SSH key replaces the password for SSH only; app registration still needs the admin password.
+
+![Add Existing Backup Server with Samba credential reuse enabled](images/add-existing-backup-server-credentials-6a869bf41a.png)
 
 The wizard checks dependencies each time and skips installation when they are current. Clicking outside the wizard keeps it open. To change a saved username/server combination, use **Manage Connections** instead of adding it again.
 
@@ -894,6 +898,10 @@ If you are deploying several servers at once, use **Setup Multiple Servers** fro
 
 The first-run tour starts at **Add Server** and uses temporary examples. **Finish** or **Skip tour** removes the examples. Click **Add Server** to start your own batch. Once you enter the server address, SSH username and password or key, **Connect & Probe Disks** highlights the next step. Use **Back to Dashboard** at the upper left to leave setup.
 
+![Bulk Setup tour highlighting Add Server](images/bulk-setup-tour-add-server-5260b95d24.png)
+
+![Bulk Setup tour highlighting Connect & Probe Disks](images/bulk-setup-tour-probe-disks-2ddf8d48ef.png)
+
 ![Bulk Server Setup](images/bulk-setup-overview-1e11cdc721.png)
 <!-- SCREENSHOT: The Bulk Server Setup page with three server cards added, the Import Template / Export Template buttons in the header, the "+ Add Server" dashed button, and the sticky action bar at the bottom showing the done / failed / currently-running counters. -->
 
@@ -919,6 +927,8 @@ Use **+ Add Server** to add a card for each machine, and fill in whatever differ
 Each server is deployed in **Simple** or **Custom** mode. Simple asks only for a hostname and a share name and lays out the ZFS pool for you; Custom exposes pool layout, datasets, users, groups, and Samba shares, the same as the single-server custom wizard.
 
 After the first deployment check, field errors update as you type. SMB passwords need at least 8 characters, including an uppercase letter, a number and a special character. Update the confirmation to match.
+
+![Review the servers before confirming Deploy All](images/bulk-setup-deploy-confirm-93f37af989.png)
 
 A server that fails to probe is skipped rather than blocking the batch — the rest still deploy, and the failed ones can be fixed and retried on their own with **Retry Failed**.
 
@@ -1772,6 +1782,8 @@ On the **Local Backups** tab, select a task and click **View/Restore**. Click a 
 
 **Delete** removes the entire server backup after confirmation, including unchecked files. It leaves the scheduled task and local files intact.
 
+![Delete Backup confirmation for the entire server backup](images/local-backup-delete-confirm-a91f6c2053.png)
+
 ![Browsing a local backup](images/restore-local-browser-aa6c816073.png)
 <!-- SCREENSHOT: View/Restore with an expanded folder, several files checked, and Restore Selected and Delete visible. -->
 
@@ -1837,6 +1849,8 @@ Snapshots that serve as replication anchors are marked, and hovering over the ma
 ![Snapshot manager](images/snapshots-manager-8263c40e9e.png)
 <!-- SCREENSHOT: The snapshot manager with the Datasets list on the left, one dataset selected, the New Snapshot button in the header, and its snapshots listed on the right with timestamps and the Browse files / Rollback / Delete icons. Include at least one snapshot showing the replication-anchor marker. -->
 
+![Snapshot file selection with a restore destination and custom path option](images/snapshot-restore-destination-20b67b0dd8.png)
+
 > **Warning:** **Rollback** discards every change made after the snapshot was taken. If you only need a few files, use **Browse files** instead.
 
 > **Note:** Snapshots that anchor a replication task should not be deleted — removing them forces the next replication to send everything from scratch.
@@ -1899,6 +1913,8 @@ On the **Server Logs** tab, a connection bar appears above the output:
 | **Fetch Server Logs** | Retrieves the logs. Reads **Fetching…** while it works. |
 
 Server Logs reuses your current sign-in. If the server requires authentication, Storage Wizard tries the administrator password saved for that server in the encrypted vault, then any login available in the current session. If neither works, enter an administrator username and password in **Server Login Required**. A saved SMB password or SSH key alone does not sign you in to Server Logs.
+
+![Administrator sign-in prompt for server logs](images/log-viewer-server-auth-dd72f05235.png)
 
 ![Server logs tab](images/log-viewer-server-7d4fd60717.png)
 <!-- SCREENSHOT: The Log Viewer on the Server Logs tab, showing the Server dropdown, the Source dropdown expanded with its three options, and the Fetch Server Logs button. -->

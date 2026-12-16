@@ -431,7 +431,8 @@ pkg_installed() {
       rpm -q "$1" >/dev/null 2>&1
       ;;
     *debian*|*ubuntu*)
-      dpkg -s "$1" >/dev/null 2>&1
+      # dpkg -s also succeeds for removed packages with residual config files.
+      [ "$(dpkg-query -W -f='\${db:Status-Status}' "$1" 2>/dev/null)" = installed ]
       ;;
     *)
       return 0
