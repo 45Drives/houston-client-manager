@@ -20,7 +20,7 @@ const SCRIPT_DIR = path.join(os.homedir(), ".local", "share", "houston-backups")
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
 
 // Bump whenever the generated script changes so existing tasks are rewritten on their next run.
-const TASK_SCRIPT_VERSION = 4;
+const TASK_SCRIPT_VERSION = 5;
 
 export class BackUpManagerLin implements BackUpManager {
   protected pkexec: string = "pkexec";
@@ -594,7 +594,20 @@ write_backup_end() {
   fi
 }
 
+finish_backup() {
+  local EXIT_CODE="$1" _BCAST_STATUS="$2" _BCAST_ERROR="$3"
+  write_backup_end "$_BCAST_STATUS"
+  ${bashEventSnippet(smbHost, 'end', task.uuid)}
+  if [ "$EXIT_CODE" = 0 ]; then
+    echo "===== [$(date -Iseconds)] Backup task completed ====="
+  else
+    echo "===== [$(date -Iseconds)] Backup task failed: $_BCAST_ERROR ====="
+  fi
+  exit "$EXIT_CODE"
+}
+
 CANCELLED=false
+MOUNT_STARTED=false
 cleanup() {
   # Write backup_end if it wasn't written (script crashed/errored early)
   if [ "$CANCELLED" = "true" ]; then
@@ -604,7 +617,7 @@ cleanup() {
   fi
   rm -f "$PROGRESS_FILE" "\${PROGRESS_FILE}.tmp" "$SUMMARY_FILE" 2>/dev/null || true
   # Only attempt unmount if it's actually mounted
-  if mountpoint -q "$MOUNT_DIR"; then
+  if [ "$MOUNT_STARTED" = true ] && mountpoint -q "$MOUNT_DIR"; then
     echo "[CLEANUP] Unmounting $MOUNT_DIR"
     umount "$MOUNT_DIR" || true
   fi
@@ -621,6 +634,16 @@ echo "[INFO] Source: $SOURCE"
 echo "[INFO] Target: $TARGET"
 echo "[INFO] Mount directory: $MOUNT_DIR"
 
+if [ ! -d "$SOURCE" ]; then
+  echo "[ERROR] Backup source does not exist: $SOURCE"
+  finish_backup 16 failure "Backup source does not exist"
+fi
+if [ ! -r "$SOURCE" ] || [ ! -x "$SOURCE" ]; then
+  echo "[ERROR] Backup source is not accessible: $SOURCE"
+  finish_backup 13 failure "Backup source is not accessible"
+fi
+
+MOUNT_STARTED=true
 mkdir -p "$MOUNT_DIR"
 set_progress "" "Mounting share..."
 
@@ -703,36 +726,19 @@ case "$RSYNC_STATUS" in
   0)
     summarise_transfer
     echo "[SUCCESS] rsync completed successfully"
-    _BCAST_STATUS="success"
-    _BCAST_ERROR=""
-    EXIT_CODE=0
+    finish_backup 0 success ""
     ;;
-  23|24)
-    # 23: some files could not be transferred. 24: files vanished during transfer.
-    echo "[WARN] Some files were skipped or vanished during transfer (rsync exit $RSYNC_STATUS)"
+  24)
+    echo "[WARN] Some files vanished during transfer (rsync exit $RSYNC_STATUS)"
     echo "[SUCCESS] rsync completed with warnings (exit $RSYNC_STATUS)"
-    # Reported as success: the transfer ran, some files were simply not copyable.
-    _BCAST_STATUS="success"
-    _BCAST_ERROR="rsync exit code $RSYNC_STATUS"
-    EXIT_CODE=0
+    finish_backup 0 success "rsync exit code $RSYNC_STATUS"
     ;;
   *)
     echo "[ERROR] rsync failed with exit code $RSYNC_STATUS"
-    _BCAST_STATUS="failure"
-    _BCAST_ERROR="rsync exit code $RSYNC_STATUS"
-    EXIT_CODE=$RSYNC_STATUS
+    finish_backup "$RSYNC_STATUS" failure "rsync exit code $RSYNC_STATUS"
     ;;
 esac
 
-write_backup_end "$_BCAST_STATUS"
-
-# Report end event to broadcaster API (best-effort)
-${bashEventSnippet(smbHost, 'end', task.uuid)}
-
-echo "===== [$(date -Iseconds)] Backup task completed ====="
-
-# Exit with the classified result so cron sees what actually happened
-exit $EXIT_CODE
 `;
 
     fs.writeFileSync(scriptPath, scriptContent, { mode: 0o700 });

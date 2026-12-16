@@ -28,7 +28,7 @@ import { cancelUnixRun, trackRun, untrackRun } from './runRegistry';
  * when their stamp falls behind, so a script fix reaches tasks created before it shipped.
  * The Windows ACTION_BAT_VERSION exists for the same reason.
  */
-const TASK_SCRIPT_VERSION = 9;
+const TASK_SCRIPT_VERSION = 10;
 
 const LEGACY_SCRIPT_DIR = "/Library/Application Support/Houston/scripts";
 
@@ -932,11 +932,9 @@ case "$ST" in
     _BCAST_ERROR=""
     EXIT_CODE=0
     ;;
-  23|24)
-    # 23: some files could not be transferred. 24: files vanished during transfer.
-    echo "[WARN] Some files were skipped or vanished during transfer (rsync exit $ST)"
+  24)
+    echo "[WARN] Some files vanished during transfer (rsync exit $ST)"
     echo "[SUCCESS] rsync completed with warnings (exit $ST)"
-    # Reported as success: the transfer ran, some files were simply not copyable.
     _BCAST_STATUS="success"
     _BCAST_ERROR="rsync exit code $ST"
     EXIT_CODE=0
@@ -953,7 +951,11 @@ write_backup_end "$_BCAST_STATUS"
 
 ${bashEventSnippet(host, 'end', task.uuid)}
 
-echo "===== [$(date -u '+%Y-%m-%dT%H:%M:%SZ')] [INFO] Backup task finished: rsync exit $ST ====="
+if [ "$EXIT_CODE" = 0 ]; then
+  echo "===== [$(date -u '+%Y-%m-%dT%H:%M:%SZ')] [INFO] Backup task finished: rsync exit $ST ====="
+else
+  echo "===== [$(date -u '+%Y-%m-%dT%H:%M:%SZ')] Backup task failed: rsync exit $ST ====="
+fi
 exit $EXIT_CODE
 `);
   }

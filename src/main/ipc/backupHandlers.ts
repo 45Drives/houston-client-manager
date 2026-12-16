@@ -555,7 +555,20 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
           ctx.notify(`Backup task "${task.description}" completed successfully.`);
         }
 
-        // Immediately send updated status and events so UI refreshes right away
+      } catch (err: unknown) {
+        const output = typeof err === 'object' && err !== null && 'stdout' in err ? String(err.stdout) : '';
+        const msg = output.match(/^\[ERROR\]\s*(.+)$/m)?.[1] || errMsg(err);
+        if (cancelledUuids.has(task.uuid)) {
+          // The run died because the user stopped it; cancelBackUpTaskNow already reported it.
+          console.debug('runNow ended by cancel:', task.uuid);
+          ctx.jsonLogger.info({ event: 'runBackUpTaskNow_cancelled', taskUuid: task.uuid });
+        } else {
+          console.error('runNow failed:', err);
+          ctx.jsonLogger.error({ event: 'runBackUpTaskNow_error', taskUuid: task.uuid, error: msg });
+          ctx.notify(`Backup task "${task.description}" failed to run: ${msg}`);
+        }
+      } finally {
+        // A failed script also writes a backup_end event before runNow rejects.
         const sendStatusAndEvents = async () => {
           try {
             task.status = await checkBackupTaskStatus(task);
@@ -580,17 +593,6 @@ export async function handleBackupMessage(message: any, ctx: IPCHandlerContext):
         await sendStatusAndEvents();
         // Also send again after a short delay as a safety net
         setTimeout(sendStatusAndEvents, 3000);
-      } catch (err: unknown) {
-        const msg = (err instanceof Error ? err.message : '') || (typeof err === 'object' && err !== null && 'stderr' in err ? String((err as Record<string, unknown>).stderr) : '') || JSON.stringify(err);
-        if (cancelledUuids.has(task.uuid)) {
-          // The run died because the user stopped it; cancelBackUpTaskNow already reported it.
-          console.debug('runNow ended by cancel:', task.uuid);
-          ctx.jsonLogger.info({ event: 'runBackUpTaskNow_cancelled', taskUuid: task.uuid });
-        } else {
-          console.error('runNow failed:', err);
-          ctx.jsonLogger.error({ event: 'runBackUpTaskNow_error', taskUuid: task.uuid, error: msg });
-          ctx.notify(`Backup task "${task.description}" failed to run: ${msg}`);
-        }
       }
       return true;
     }
