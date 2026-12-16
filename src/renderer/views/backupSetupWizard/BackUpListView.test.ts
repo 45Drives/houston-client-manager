@@ -6,14 +6,18 @@ const ipc = vi.hoisted(() => ({
   addEventListener: vi.fn(), removeEventListener: vi.fn(), send: vi.fn(),
 }));
 vi.mock('@45drives/houston-common-lib', () => ({ IPCRouter: { getInstance: () => ipc } }));
-vi.mock('@45drives/houston-common-ui', () => ({ Modal: { template: '<div v-if="$attrs.show"><slot /></div>' } }));
+vi.mock('@45drives/houston-common-ui', () => ({ Modal: {
+  props: ['show'],
+  template: `<div v-if="show" @vue:mounted="$emit('afterEnter')"><slot /></div>`,
+} }));
 vi.mock('vue-router', () => ({ useRouter: () => ({}) }));
 vi.mock('../../components/CredentialsModal.vue', () => ({ default: { template: '<span />' } }));
 vi.mock('../../components/calendar', () => ({ SimpleCalendar: { template: '<span />' } }));
 vi.mock('../../composables/useOnboarding', () => ({
-  useOnboarding: () => ({ onboarding: { value: { editTaskTourDone: true } } }),
+  useOnboarding: () => ({ onboarding: { value: { editTaskTourDone: false } } }),
 }));
-vi.mock('../../composables/useTourManager', () => ({ useTourManager: () => ({}) }));
+const requestTour = vi.hoisted(() => vi.fn());
+vi.mock('../../composables/useTourManager', () => ({ useTourManager: () => ({ requestTour }) }));
 vi.mock('../../composables/useBackupProgress', () => ({ hasLiveProgress: () => false }));
 
 afterEach(() => {
@@ -40,6 +44,33 @@ it('keeps local source paths separate from the destination server and share', as
       expect(cells[3].title).toBe(sources[i]);
       expect(cells[4].textContent).toBe('192.0.2.1:storage');
     });
+  } finally {
+    app.unmount();
+  }
+});
+
+it.each([0, 15])('anchors the edit tour to the visible controls (start minute %i)', async minute => {
+  vi.stubGlobal('electron', { getOS: async () => 'linux' });
+  const app = createApp(BackUpListView, { selectedCount: 0, runningTaskIds: [] });
+  const root = document.createElement('div');
+  const view = app.mount(root) as InstanceType<typeof BackUpListView>;
+  try {
+    ipc.addEventListener.mock.calls[0][1](JSON.stringify({ type: 'sendBackupTasks', tasks: [{
+      uuid: '12345678', source: '/home/tester', target: 'Downloads',
+      schedule: { repeatFrequency: 'hour', startDate: new Date(2026, 11, 14, 16, minute) },
+    }] }));
+    await nextTick();
+    root.querySelector<HTMLElement>('tbody tr')!.click();
+    await view.editSelectedSchedules();
+    await nextTick();
+    expect(requestTour).toHaveBeenCalledOnce();
+    const steps: { target: string }[] = requestTour.mock.calls[0][1];
+    const targets = steps.map(step => root.querySelector(step.target)?.textContent?.trim());
+    expect(targets).toEqual([
+      'Backup Name', expect.stringMatching(/^Source Folder.*Browse/),
+      expect.stringMatching(minute ? /^Schedule Type.*Set Schedule/ : /^Schedule Type.*Backup Interval/),
+      expect.stringMatching(/Samba Username.*Samba Password/), 'Save Changes',
+    ]);
   } finally {
     app.unmount();
   }

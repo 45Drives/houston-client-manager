@@ -49,13 +49,13 @@
     <!-- Expanded content: Config form (only before/without setup) -->
     <div v-show="expanded && !isRunning && !hasStarted" class="border-t border-neutral-200 dark:border-neutral-700 px-4 py-4 space-y-4">
       <!-- Connection -->
-      <div class="grid grid-cols-[1fr_auto_auto] gap-3">
+      <div class="grid grid-cols-[1fr_auto_auto] gap-3" data-tour="bulk-connection">
         <div>
           <label class="text-xs font-medium text-muted mb-1 block">IP / Hostname</label>
           <input v-model="server.host" type="text" placeholder="192.168.1.100"
             class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm"
-            :class="server.fieldErrors?.host ? 'border-red-400 dark:border-red-600' : ''" />
-          <span v-if="server.fieldErrors?.host" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.host }}</span>
+            :class="fieldErrors.host ? 'border-red-400 dark:border-red-600' : ''" />
+          <span v-if="fieldErrors.host" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.host }}</span>
         </div>
         <div class="min-w-[130px]">
           <label class="text-xs font-medium text-muted mb-1 block">SSH Username</label>
@@ -67,7 +67,7 @@
           <div class="relative">
             <input v-model="server.password" :type="showSshPass ? 'text' : 'password'" placeholder="••••••••"
               class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm pr-8"
-              :class="server.fieldErrors?.password ? 'border-red-400 dark:border-red-600' : ''"
+              :class="fieldErrors.password ? 'border-red-400 dark:border-red-600' : ''"
               :disabled="server.authMethod === 'key'" />
             <button type="button" @click="showSshPass = !showSshPass"
               class="absolute right-2 top-1/2 -translate-y-1/2 text-muted">
@@ -75,12 +75,12 @@
               <EyeSlashIcon v-if="showSshPass" class="w-4 h-4" />
             </button>
           </div>
-          <span v-if="server.fieldErrors?.password" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.password }}</span>
+          <span v-if="fieldErrors.password" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.password }}</span>
         </div>
       </div>
 
       <!-- Advanced: SSH Key Auth -->
-      <details class="text-xs">
+      <details class="text-xs" data-tour="bulk-key">
         <summary class="cursor-pointer text-muted hover:text-default select-none font-medium">Advanced: Use SSH Key</summary>
         <div class="mt-2 space-y-2 pl-2 border-l-2 border-neutral-200 dark:border-neutral-700">
           <label class="flex items-center gap-2 cursor-pointer">
@@ -110,7 +110,7 @@
       </details>
 
       <!-- Discovery server picker + Connect & Probe -->
-      <div class="flex items-center gap-2" data-tour="bulk-probe">
+      <div class="flex items-center gap-2">
         <div v-if="discoveredServers.length" class="flex items-center gap-2 flex-1">
           <label class="text-xs font-medium text-muted shrink-0">Or pick from discovery:</label>
           <select @change="onPickDiscovered($event)" :value="server.host"
@@ -119,22 +119,22 @@
             <option v-for="s in discoveredServers" :key="s.ip" :value="s.ip">{{ s.name }} ({{ s.ip }})</option>
           </select>
         </div>
-        <button @click="$emit('connectAndProbe', server.id)" :disabled="!server.host || (!server.password && server.authMethod !== 'key') || (server.authMethod === 'key' && !server.sshKeyPath) || isProbing"
+        <button data-tour="bulk-probe" @click="$emit('connectAndProbe', server.id)" :disabled="!canProbe"
           class="h-fit px-3 py-1.5 text-xs font-medium shrink-0 rounded-lg border transition-colors"
-          :class="server.validated === true && server.diskInfo
+          :class="probed
             ? 'bg-green-600 hover:bg-green-700 text-white border-green-600 dark:bg-green-600 dark:hover:bg-green-700 dark:border-green-600'
-            : 'btn btn-secondary border-blue-400 dark:border-blue-500'">
+            : ['btn btn-secondary border-blue-400 dark:border-blue-500', { 'probe-ready': canProbe }]">
           <span v-if="isProbing" class="inline-flex items-center gap-1">
             <span class="inline-block w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
             Connecting &amp; detecting disks...
           </span>
-          <span v-else-if="server.validated === true && server.diskInfo?.availableDisks?.length">✓ Connected &amp; Probed</span>
+          <span v-else-if="probed">✓ Connected &amp; Probed</span>
           <span v-else>Connect &amp; Probe Disks</span>
         </button>
       </div>
 
       <!-- Connect hint (shown only when not yet probed) -->
-      <div v-if="!server.validated && !server.validationError && server.host && server.password" class="text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-3 py-2 rounded flex items-center gap-2">
+      <div v-if="canProbe && !server.validated && !server.validationError" class="text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-3 py-2 rounded flex items-center gap-2">
         <span class="text-sm">💡</span>
         <span>Click <strong>Connect &amp; Probe Disks</strong> to verify SSH access and detect available storage drives before deploying.</span>
       </div>
@@ -210,24 +210,24 @@ The server refuses to touch any drive backing the running OS regardless of this 
 
       <!-- Simple mode fields -->
       <div v-if="server.mode === 'simple'" class="space-y-3">
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3" data-tour="bulk-names">
           <div>
             <label class="text-xs font-medium text-muted mb-1 block">Server Name (hostname)</label>
             <input v-model="server.serverName" type="text" placeholder="my-server"
               class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm"
-              :class="server.fieldErrors?.serverName ? 'border-red-400 dark:border-red-600' : ''" />
-            <span v-if="server.fieldErrors?.serverName" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.serverName }}</span>
+              :class="fieldErrors.serverName ? 'border-red-400 dark:border-red-600' : ''" />
+            <span v-if="fieldErrors.serverName" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.serverName }}</span>
           </div>
           <div>
             <label class="text-xs font-medium text-muted mb-1 block">Share Name</label>
             <input v-model="server.shareName" type="text" placeholder="share"
               class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm"
-              :class="server.fieldErrors?.shareName ? 'border-red-400 dark:border-red-600' : ''" />
-            <span v-if="server.fieldErrors?.shareName" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.shareName }}</span>
+              :class="fieldErrors.shareName ? 'border-red-400 dark:border-red-600' : ''" />
+            <span v-if="fieldErrors.shareName" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.shareName }}</span>
           </div>
         </div>
 
-        <div>
+        <div data-tour="bulk-snapshots">
           <label class="text-xs font-medium text-muted mb-1 block">Snapshot History</label>
           <select v-model="server.snapshotPolicy"
             class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm">
@@ -243,41 +243,41 @@ The server refuses to touch any drive backing the running OS regardless of this 
         <!-- SMB + Root password 2-column layout -->
         <div class="grid grid-cols-2 gap-3">
           <!-- Left column: SMB User, SMB Pass, Confirm SMB Pass -->
-          <div class="space-y-2">
+          <div class="space-y-2" data-tour="bulk-smb">
             <div>
               <label class="text-xs font-medium text-muted mb-1 block">SMB Username</label>
               <input v-model="server.smbUser" type="text" placeholder="user"
                 class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm"
-                :class="server.fieldErrors?.smbUser ? 'border-red-400 dark:border-red-600' : ''" />
-              <span v-if="server.fieldErrors?.smbUser" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.smbUser }}</span>
+                :class="fieldErrors.smbUser ? 'border-red-400 dark:border-red-600' : ''" />
+              <span v-if="fieldErrors.smbUser" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.smbUser }}</span>
             </div>
             <div>
               <label class="text-xs font-medium text-muted mb-1 block">SMB Password</label>
               <div class="relative">
                 <input v-model="server.smbPass" :type="showSmbPass ? 'text' : 'password'" placeholder="••••••••"
                   class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm pr-8"
-                  :class="server.fieldErrors?.smbPass ? 'border-red-400 dark:border-red-600' : ''" />
+                  :class="fieldErrors.smbPass ? 'border-red-400 dark:border-red-600' : ''" />
                 <button type="button" @click="showSmbPass = !showSmbPass"
                   class="absolute right-2 top-1/2 -translate-y-1/2 text-muted">
                   <EyeIcon v-if="!showSmbPass" class="w-4 h-4" />
                   <EyeSlashIcon v-if="showSmbPass" class="w-4 h-4" />
                 </button>
               </div>
-              <span v-if="server.fieldErrors?.smbPass" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.smbPass }}</span>
+              <span v-if="fieldErrors.smbPass" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.smbPass }}</span>
             </div>
             <div>
               <label class="text-xs font-medium text-muted mb-1 block">Confirm SMB Password</label>
               <div class="relative">
                 <input v-model="server.smbPassConfirm" :type="showSmbPass ? 'text' : 'password'" placeholder="••••••••"
                   class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm pr-8"
-                  :class="server.fieldErrors?.smbPassConfirm ? 'border-red-400 dark:border-red-600' : ''" />
+                  :class="fieldErrors.smbPassConfirm ? 'border-red-400 dark:border-red-600' : ''" />
                 <button type="button" @click="showSmbPass = !showSmbPass"
                   class="absolute right-2 top-1/2 -translate-y-1/2 text-muted">
                   <EyeIcon v-if="!showSmbPass" class="w-4 h-4" />
                   <EyeSlashIcon v-if="showSmbPass" class="w-4 h-4" />
                 </button>
               </div>
-              <span v-if="server.fieldErrors?.smbPassConfirm" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.smbPassConfirm }}</span>
+              <span v-if="fieldErrors.smbPassConfirm" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.smbPassConfirm }}</span>
               <span v-else-if="server.smbPassConfirm && server.smbPass === server.smbPassConfirm"
                 class="text-xs text-green-600 dark:text-green-400 mt-0.5 block">✓ Passwords match</span>
             </div>
@@ -287,7 +287,7 @@ The server refuses to touch any drive backing the running OS regardless of this 
           <div class="space-y-2">
             <div>
               <label class="text-xs font-medium text-muted mb-1 block">&nbsp;</label>
-              <label class="flex items-center gap-2 cursor-pointer w-fit mt-2.5 py-1.5">
+              <label class="flex items-center gap-2 cursor-pointer w-fit mt-2.5 py-1.5" data-tour="bulk-root">
                 <input type="checkbox" v-model="server.useSameRootPass"
                   class="rounded border-neutral-400 dark:border-neutral-500" />
                 <span class="text-xs font-medium text-muted">Use same password for root</span>
@@ -299,28 +299,28 @@ The server refuses to touch any drive backing the running OS regardless of this 
                 <div class="relative">
                   <input v-model="server.rootPass" :type="showRootPass ? 'text' : 'password'" placeholder="••••••••"
                     class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm pr-8"
-                    :class="server.fieldErrors?.rootPass ? 'border-red-400 dark:border-red-600' : ''" />
+                    :class="fieldErrors.rootPass ? 'border-red-400 dark:border-red-600' : ''" />
                   <button type="button" @click="showRootPass = !showRootPass"
                     class="absolute right-2 top-1/2 -translate-y-1/2 text-muted">
                     <EyeIcon v-if="!showRootPass" class="w-4 h-4" />
                     <EyeSlashIcon v-if="showRootPass" class="w-4 h-4" />
                   </button>
                 </div>
-                <span v-if="server.fieldErrors?.rootPass" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.rootPass }}</span>
+                <span v-if="fieldErrors.rootPass" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.rootPass }}</span>
               </div>
               <div>
                 <label class="text-xs font-medium text-muted mb-1 block">Confirm Root Password</label>
                 <div class="relative">
                   <input v-model="server.rootPassConfirm" :type="showRootPass ? 'text' : 'password'" placeholder="••••••••"
                     class="w-full input-textlike rounded-lg px-3 py-1.5 text-sm pr-8"
-                    :class="server.fieldErrors?.rootPassConfirm ? 'border-red-400 dark:border-red-600' : ''" />
+                    :class="fieldErrors.rootPassConfirm ? 'border-red-400 dark:border-red-600' : ''" />
                   <button type="button" @click="showRootPass = !showRootPass"
                     class="absolute right-2 top-1/2 -translate-y-1/2 text-muted">
                     <EyeIcon v-if="!showRootPass" class="w-4 h-4" />
                     <EyeSlashIcon v-if="showRootPass" class="w-4 h-4" />
                   </button>
                 </div>
-                <span v-if="server.fieldErrors?.rootPassConfirm" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ server.fieldErrors.rootPassConfirm }}</span>
+                <span v-if="fieldErrors.rootPassConfirm" class="text-xs text-red-500 dark:text-red-400 mt-0.5 block">{{ fieldErrors.rootPassConfirm }}</span>
               </div>
             </template>
           </div>
@@ -440,7 +440,7 @@ import { ref, computed, watch } from 'vue';
 import { ChevronDownIcon, XMarkIcon, ArrowPathIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/20/solid';
 import BulkCustomConfig from './BulkCustomConfig.vue';
 import { CommanderToolTip } from '../../components/commander';
-import type { BulkServerState } from '../../composables/useBulkSetup';
+import { fieldErrorsFor, type BulkServerState } from '../../composables/useBulkSetup';
 import type { Server } from '../../types';
 import { getSinglePoolPreview } from '../../../shared/bulkSetupRaid';
 import { SNAPSHOT_POLICY_OPTIONS } from '../../../shared/bulkSetupTypes';
@@ -459,7 +459,15 @@ const emit = defineEmits<{
   connectAndProbe: [serverId: string];
 }>();
 
+const fieldErrors = computed(() => fieldErrorsFor(props.server));
 const expanded = ref(!props.server.host); // Auto-expand new empty entries
+const canProbe = computed(() => {
+  const { host, username, authMethod, sshKeyPath, password } = props.server;
+  return !props.isProbing && typeof host === 'string' && !!host.trim()
+    && typeof username === 'string' && !!username.trim()
+    && (authMethod === 'key' ? typeof sshKeyPath === 'string' && !!sshKeyPath.trim() : !!password);
+});
+const probed = computed(() => props.server.validated === true && !!props.server.diskInfo?.availableDisks?.length);
 const showSshPass = ref(false);
 const showKeyPass = ref(false);
 const showSmbPass = ref(false);
@@ -556,15 +564,11 @@ watch(drivesWithExistingData, (drives) => {
 
 const customErrorFields = ['customAdminUser', 'customAdminPass', 'customSmbUser', 'customSmbPass', 'customPoolName', 'customDisks'] as const;
 
-const hasCustomErrors = computed(() => {
-  if (!props.server.fieldErrors) return false;
-  return customErrorFields.some(k => (props.server.fieldErrors as any)?.[k]);
-});
+const hasCustomErrors = computed(() => customErrorMessages.value.length > 0);
 
 const customErrorMessages = computed(() => {
-  if (!props.server.fieldErrors) return [];
   const msgs = customErrorFields
-    .map(k => (props.server.fieldErrors as any)?.[k])
+    .map(k => fieldErrors.value[k])
     .filter(Boolean);
   return [...new Set(msgs)];
 });
@@ -577,3 +581,20 @@ const borderClass = computed(() => {
   return 'border-neutral-200 dark:border-neutral-700';
 });
 </script>
+
+<style scoped>
+.probe-ready {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .probe-ready {
+    animation: probe-pulse 1.2s ease-out 2;
+  }
+}
+
+@keyframes probe-pulse {
+  50% { outline-offset: 6px; outline-color: #60a5fa66; }
+}
+</style>

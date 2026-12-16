@@ -1,9 +1,13 @@
 <template>
-  <div class="h-full overflow-y-auto ui-texture-surface ui-texture-surface--soft">
+  <div ref="scrollArea" :inert="tourActive" class="relative h-full overflow-y-auto ui-texture-surface ui-texture-surface--soft">
+    <button @click="router.push({ name: 'dashboard' })"
+      class="btn bg-success h-fit px-4 py-2 text-sm block ml-6 mt-6 min-[1380px]:absolute min-[1380px]:left-0 min-[1380px]:top-0">
+      Back to Dashboard
+    </button>
     <div class="max-w-5xl mx-auto px-6 py-6 space-y-5">
 
       <!-- Header -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold text-default flex items-center gap-2">
             Bulk Server Setup
@@ -17,27 +21,21 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
           </h1>
           <p class="text-sm text-muted mt-0.5">Configure and deploy multiple servers at once.</p>
         </div>
-        <div class="flex items-center gap-2" data-tour="bulk-templates">
+        <div class="flex flex-wrap items-center gap-2" data-tour="bulk-templates">
           <button @click="showTemplateExample = true" class="btn btn-secondary text-sm h-fit px-3 py-2">
             View Example Template
           </button>
           <button @click="onImportTemplate" class="btn btn-secondary text-sm h-fit px-3 py-2">
             Import Template
           </button>
-          <button v-if="servers.length > 0" @click="onExportTemplate" class="btn btn-secondary text-sm h-fit px-3 py-2">
+          <button v-if="visibleServers.length > 0" @click="onExportTemplate" class="btn btn-secondary text-sm h-fit px-3 py-2">
             Export Template
           </button>
-        <!-- Back to dashboard (always available) -->
-        <button @click="router.push({ name: 'dashboard' })"
-            class="btn bg-success h-fit px-4 py-2 text-sm">
-            Back to Dashboard
-        </button>
-
         </div>
       </div>
 
       <!-- Global defaults -->
-      <div v-if="servers.length > 1"
+      <div v-if="visibleServers.length > 1"
         class="card-refined rounded-lg px-4 py-3" data-tour="bulk-defaults">
         <div class="flex items-center gap-3 mb-2">
           <h2 class="text-sm font-semibold text-default">Global Defaults</h2>
@@ -141,7 +139,7 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
       <!-- Server list -->
       <div class="space-y-3">
         <BulkServerCard
-          v-for="(srv, i) in servers"
+          v-for="(srv, i) in visibleServers"
           :key="srv.id"
           :server="srv"
           :index="i"
@@ -170,7 +168,7 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
               <li v-for="reason in deployBlockReasons" :key="reason">• {{ reason }}</li>
             </ul>
           </div>
-          <button @click="deployBlockReasons = []" class="text-red-500 hover:text-red-700 text-sm leading-none">✕</button>
+          <button @click="deployFailure = []" class="text-red-500 hover:text-red-700 text-sm leading-none">✕</button>
         </div>
       </div>
 
@@ -194,10 +192,11 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
       </div>
 
       <!-- Action bar -->
-      <div v-if="servers.length > 0"
+      <div v-if="visibleServers.length > 0"
         class="sticky bottom-0 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-sm border-t border-neutral-200 dark:border-neutral-700 -mx-6 px-6 py-4 flex items-center justify-between"
-        data-tour="bulk-actions">        <div class="flex items-center gap-3 text-sm">
-          <span class="text-default font-medium">{{ totalServers }} server{{ totalServers > 1 ? 's' : '' }}</span>
+        data-tour="bulk-actions">
+        <div class="flex items-center gap-3 text-sm">
+          <span class="text-default font-medium">{{ visibleServers.length }} server{{ visibleServers.length > 1 ? 's' : '' }}</span>
           <span v-if="!isRunning && !isComplete && !allProbed" class="text-amber-600 dark:text-amber-400 text-xs">
             {{ deployableCount > 0
               ? `(${skippedCount} not ready — will be skipped)`
@@ -218,7 +217,7 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
             Parallel mode
           </label>
 
-          <button v-if="!isRunning && !isComplete" @click="onProbeAll" :disabled="servers.length === 0 || allProbed || isProbingAll"
+          <button v-if="!isRunning && !isComplete" data-tour="bulk-probe-all" @click="onProbeAll" :disabled="allProbed || isProbingAll"
             class="btn btn-secondary h-fit px-4 py-2 text-sm font-medium"
             :class="allProbed ? 'text-green-600 dark:text-green-400' : ''">
             <span v-if="isProbingAll" class="inline-flex items-center gap-1">
@@ -229,7 +228,7 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
             <span v-else>Connect &amp; Probe All</span>
           </button>
 
-          <button v-if="!isRunning && !isComplete" @click="onDeploy" :disabled="servers.length === 0"
+          <button v-if="!isRunning && !isComplete" data-tour="bulk-deploy" @click="onDeploy"
             class="btn btn-primary h-fit px-6 py-2 text-sm font-semibold">
             {{ deployableCount > 0 && skippedCount > 0 ? `Deploy ${deployableCount} of ${totalServers}` : 'Deploy All' }}
           </button>
@@ -291,7 +290,7 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
       </div>
 
       <!-- Empty state -->
-      <div v-if="servers.length === 0" class="text-center py-16">
+      <div v-if="visibleServers.length === 0" class="text-center py-16">
         <ServerIcon class="w-12 h-12 text-neutral-300 dark:text-neutral-600 mx-auto mb-3" />
         <p class="text-muted">No servers added yet.</p>
         <p class="text-sm text-neutral-400 dark:text-neutral-500 mt-1">Add servers manually, or import a template to get started.</p>
@@ -312,14 +311,16 @@ Parallel mode sets every server up at once. Anything that fails can be retried o
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ServerIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline';
 import { CommanderToolTip } from '../../components/commander';
 import { useHeader } from '../../composables/useHeader';
 import { useServerDiscovery } from '../../composables/useServerDiscovery';
-import { useBulkSetup } from '../../composables/useBulkSetup';
+import { createBulkServer, useBulkSetup, type BulkServerState } from '../../composables/useBulkSetup';
 import { useOnboarding } from '../../composables/useOnboarding';
+import { useSettings } from '../../composables/useSettings';
+import { useSettingsModal } from '../../composables/useSettingsModal';
 import { useTourManager, type TourStep } from '../../composables/useTourManager';
 import BulkServerCard from './BulkServerCard.vue';
 import BulkDeployConfirmModal from './BulkDeployConfirmModal.vue';
@@ -342,6 +343,7 @@ const {
   failedServers,
   readyServers,
   notReadyServers,
+  blockReasons,
   blockingReason,
   addServer,
   removeServer,
@@ -372,7 +374,11 @@ const skippedCount = computed(() => notReadyServers.value.length);
 const deploySkipWarnings = ref<string[]>([]);
 const confirmServers = ref<typeof servers.value>([]);
 
-const deployBlockReasons = ref<string[]>([]);
+const deployFailure = ref<string[] | 'preflight'>([]);
+const deployBlockReasons = computed(() => {
+  if (deployFailure.value !== 'preflight') return deployFailure.value;
+  return deployableCount.value ? [] : blockReasons.value;
+});
 
 const globalDefaults = ref({
   username: 'root',
@@ -401,56 +407,72 @@ onMounted(() => {
   startListening();
   // Enable discovery for server selection dropdown
   window.electron?.ipcRenderer.invoke('discovery:setEnabled', true);
-
-  if (!onboarding.value.bulkSetupTourDone) {
-    setTimeout(() => {
-      requestTour('bulk-setup', bulkTourSteps, () => markDone('bulkSetupTourDone'));
-    }, 500);
-  }
 });
 
 // ── Guided tour ────────────────────────────────────────────────────────────
 
 const { onboarding, markDone } = useOnboarding();
-const { requestTour } = useTourManager();
+const { requestTour, cancelTour, activeTour } = useTourManager();
+const { settings } = useSettings();
+const { settingsModalOpen } = useSettingsModal();
+const scrollArea = ref<HTMLElement>();
+const tourActive = computed(() => activeTour.value?.id === 'bulk-setup');
+const examples = ref<BulkServerState[]>([]);
+const visibleServers = computed(() => tourActive.value ? examples.value : servers.value);
 
-/** Makes sure at least `n` server rows exist so the tour has something to point at. */
-function ensureServerRows(n: number) {
-  while (servers.value.length < n) addServer();
+watch(
+  () => settings.value && settings.value.guidedToursEnabled !== false
+    && !settingsModalOpen.value && !onboarding.value.bulkSetupTourDone,
+  (eligible, _, onCleanup) => {
+    if (!eligible) return;
+    const timer = setTimeout(() => {
+      if (servers.value.length) return;
+      requestTour('bulk-setup', bulkTourSteps, () => {
+        examples.value = [];
+        return markDone('bulkSetupTourDone');
+      });
+    }, 500);
+    onCleanup(() => clearTimeout(timer));
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => cancelTour('bulk-setup'));
+
+function tourStep(target: string, message: string, count = 1): TourStep {
+  return {
+    target: `[data-tour="bulk-${target}"]`,
+    message,
+    placement: count === 2 && target !== 'defaults' ? 'top' : 'bottom',
+    async onEnter() {
+      // Rebuild the same scene when navigating backwards, without touching the live batch.
+      examples.value.splice(count);
+      while (examples.value.length < count) examples.value.push(createBulkServer());
+      await nextTick();
+      const area = scrollArea.value;
+      if (!area) return;
+      if (target === 'defaults' || target === 'templates' || !count) area.scrollTop = 0;
+      if (target === 'probe-all' || target === 'deploy') area.scrollTop = area.scrollHeight;
+    },
+  };
 }
 
 const bulkTourSteps: TourStep[] = [
-  {
-    target: '[data-tour="bulk-add"]',
-    message: 'Bulk Setup configures and deploys a whole batch of servers in one pass, instead of running the single-server wizard over and over.\n\nAdd a row for each server you want to set up. Rows can be filled in by hand or picked from the servers discovered on your network.',
-    onEnter: () => ensureServerRows(1),
-  },
-  {
-    target: '[data-tour="bulk-templates"]',
-    message: 'Templates save you from retyping the same configuration.\n\nExport Template writes your current batch to a JSON file; Import Template loads one back in. View Example Template shows a filled-in sample you can copy or download as a starting point. Keep a template per site or per hardware model and each new deployment becomes a one-click job.',
-  },
-  {
-    target: '[data-tour="bulk-defaults"]',
-    message: 'Global Defaults fill in the values that are the same on every server — SSH login, SMB user and password, or a shared SSH key.\n\nApply to all servers pushes them into every row in the batch, overwriting whatever is already there. Leave a field blank to leave that field untouched on each server.',
-    onEnter: () => ensureServerRows(2),
-  },
-  {
-    target: '[data-tour="bulk-probe"]',
-    message: 'Connect & Probe verifies SSH access and reads the drives on that server before anything is changed.\n\nA row that fails to probe is skipped rather than blocking the batch — the servers that did probe cleanly still deploy, and the failed ones can be fixed and retried on their own.',
-  },
-  {
-    target: '[data-tour="bulk-mode"]',
-    message: 'Each server can be deployed in Simple or Custom mode.\n\nSimple asks only for a hostname and a share name and lays out sensible ZFS pools for you. Custom opens full control over pool layout, datasets, users, groups, and Samba shares — the same options as the single-server custom wizard, applied across the batch.',
-  },
-  {
-    target: '[data-tour="bulk-wipe"]',
-    message: 'Destroy existing ZFS pools & Samba shares wipes the server before deploying.\n\nLeave it off for factory-fresh hardware. Turn it on only when you are re-deploying a server and are certain the data on it is gone for good — this is not reversible.',
-  },
-  {
-    target: '[data-tour="bulk-actions"]',
-    message: 'When your rows are probed, Deploy runs the batch and shows a confirmation summary first.\n\nParallel mode sets all servers up at once, which is much faster on a large batch; turn it off to go one at a time if you want to watch each server. Progress, failures, and per-server timings appear here as it runs, and anything that fails can be retried on its own.',
-    placement: 'top',
-  },
+  tourStep('add', 'Start with Add Server. Select Next to see an example. The tour removes its examples when you finish or skip.', 0),
+  tourStep('connection', 'Enter the server’s current IP address or hostname, SSH username and password. If discovery finds the server, you can select it below instead of typing its address.'),
+  tourStep('key', 'Using an SSH key instead of a password? Open Advanced, select your private key and enter its passphrase if needed.'),
+  tourStep('probe', 'Connect & Probe Disks is required before deployment. It checks SSH access and finds usable drives without changing the server. Resolve any errors before continuing.'),
+  tourStep('mode', 'Simple creates the storage layout for you. Choose Custom to configure pools, RAID, datasets, users, groups and shares. Each server can use a different mode.'),
+  tourStep('wipe', 'Leave this off to keep existing pools and shares. Enabling it permanently deletes the pools, their data and Samba shares during deployment. Back up your data first.'),
+  tourStep('names', 'In Simple mode, set the hostname the server will use after setup. Share Name is the folder name users will see on the network.'),
+  tourStep('snapshots', 'Choose how long to keep snapshots for file recovery. Off disables scheduled snapshots.'),
+  tourStep('smb', 'Create the SMB account people will use to access the share. Enter a username and confirm the password.'),
+  tourStep('root', 'By default, root uses the SMB password too. Uncheck this option to set and confirm a separate root password.'),
+  tourStep('add', 'Use Add Server again for the next machine. Select Next to see what changes when you have two servers.'),
+  tourStep('defaults', 'With two or more servers, Global Defaults appears here. Apply to all servers overwrites matching settings across the batch. Leave shared login fields blank to keep individual values.', 2),
+  tourStep('templates', 'Export Template saves the batch as JSON. Import Template loads a saved batch, or use View Example Template to see the format.', 2),
+  tourStep('probe-all', 'Connect & Probe All checks SSH access and disks across the batch. Review errors on each server and retry any that failed.', 2),
+  tourStep('deploy', 'Deploy All opens a confirmation summary. Review which servers are ready and which will be skipped. Leave Parallel mode on to deploy several at once, or turn it off to run one at a time.', 2),
 ];
 
 // Currently-running server label for the status bar
@@ -482,7 +504,7 @@ function formatDuration(ms: number): string {
 }
 
 async function onRetryFailed() {
-  deployBlockReasons.value = [];
+  deployFailure.value = [];
   deploySkipWarnings.value = [];
   const failed = servers.value.filter(s => s.result && !s.result.success);
   for (const srv of failed) {
@@ -504,7 +526,7 @@ function onApplyDefaults() {
 }
 
 async function onConnectAndProbe(serverId: string) {
-  deployBlockReasons.value = [];
+  deployFailure.value = [];
   probingServers.value.add(serverId);
   try {
     await connectAndProbe(serverId);
@@ -514,7 +536,7 @@ async function onConnectAndProbe(serverId: string) {
 }
 
 async function onProbeAll() {
-  deployBlockReasons.value = [];
+  deployFailure.value = [];
   isProbingAll.value = true;
   try {
     for (const srv of servers.value) {
@@ -533,14 +555,14 @@ async function onProbeAll() {
 }
 
 async function onDeploy() {
-  deployBlockReasons.value = [];
+  deployFailure.value = [];
   deploySkipWarnings.value = [];
   // Apply global defaults to any servers missing creds
   onApplyDefaults();
   // Run preflight checks (validate fields, SSH, probe disks)
   const { ok, reasons, readyIds } = await preflightCheck();
   if (!ok) {
-    deployBlockReasons.value = reasons.length ? reasons : ['Preflight checks failed. Review each server card for details.'];
+    deployFailure.value = reasons.length ? 'preflight' : ['Preflight checks failed. Review each server card for details.'];
     return;
   }
   // Servers that failed preflight are skipped, not blocking
@@ -555,7 +577,7 @@ async function onConfirmDeploy() {
   try {
     await deploy({ parallel: parallel.value, maxConcurrency: 3 }, ids);
   } catch (err: any) {
-    deployBlockReasons.value = [err?.message || 'Deploy failed to start.'];
+    deployFailure.value = [err?.message || 'Deploy failed to start.'];
   }
 }
 

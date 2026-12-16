@@ -331,11 +331,11 @@ const { requestTour } = useTourManager();
 const browserTourSteps: TourStep[] = [
     {
         target: '[data-tour="file-panel"]',
-        message: 'This panel shows all files in the selected backup.\n\nClick files to select them, or use the Select All / Deselect All buttons at the top.',
+        message: 'Click a folder to expand it. Tick individual files or a whole folder to select what to restore.',
     },
     {
         target: '[data-tour="restore-actions"]',
-        message: 'Use these buttons to restore selected files, open the backup folder on disk, or delete the entire backup.\n\nRestored files go back to their original locations.',
+        message: 'Restore Selected returns files to their original locations.\n\nSelecting a file also enables Delete. Confirming deletes the entire server backup, including unchecked files.',
     },
 ];
 

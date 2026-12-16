@@ -1,5 +1,5 @@
 // Composable for managing bulk server setup state in the renderer
-import { ref, computed, onBeforeUnmount } from 'vue';
+import { ref, computed, reactive, onBeforeUnmount } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import type {
   BulkServerEntry,
@@ -20,7 +20,6 @@ export type BulkServerState = BulkServerEntry & {
   result?: BulkSetupResult;
   validated?: boolean;
   validationError?: string;
-  fieldErrors?: FieldErrors;
   /** Probe failed, or succeeded but returned no usable disks */
   probeError?: string;
   /** Running checklist of steps completed/in-progress */
@@ -52,16 +51,44 @@ function applyProbeOutcome(srv: BulkServerState, error?: string) {
   srv.probeError = undefined;
 }
 
+// Only show live field errors after the server's first preflight.
+const checkedServers = reactive(new WeakSet<BulkServerState>());
+
+export function fieldErrorsFor(srv: BulkServerState): FieldErrors {
+  return checkedServers.has(srv) ? validateServerEntry(srv) : {};
+}
+
 /** Why a server cannot be deployed right now, or undefined when it is ready. */
 function blockingReason(srv: BulkServerState): string | undefined {
-  if (srv.fieldErrors && Object.keys(srv.fieldErrors).length > 0) {
-    return Object.values(srv.fieldErrors).join('; ');
-  }
+  const errors = fieldErrorsFor(srv);
+  if (!isEntryValid(errors)) return Object.values(errors).join('; ');
   if (srv.validationError) return srv.validationError;
   if (srv.validated !== true) return 'Not connected yet — run Connect & Probe Disks';
   if (srv.probeError) return srv.probeError;
   if (!srv.diskInfo?.availableDisks?.length) return 'No usable disks detected';
   return undefined;
+}
+
+export function createBulkServer(partial?: Partial<BulkServerEntry>): BulkServerState {
+  return {
+    id: uuidv4(),
+    host: '',
+    username: 'root',
+    password: '',
+    mode: 'simple',
+    serverName: '',
+    shareName: 'share',
+    smbUser: '',
+    smbPass: '',
+    smbPassConfirm: '',
+    useSameRootPass: true,
+    rootPass: '',
+    rootPassConfirm: '',
+    clearExistingData: false,
+    snapshotPolicy: DEFAULT_SNAPSHOT_POLICY,
+    steps: [],
+    ...partial,
+  };
 }
 
 // Singleton state (shared across components)
@@ -217,25 +244,7 @@ export function useBulkSetup() {
   // ── Server management ─────────────────────────────────────────────────
 
   function addServer(partial?: Partial<BulkServerEntry>) {
-    servers.value.push({
-      id: uuidv4(),
-      host: '',
-      username: 'root',
-      password: '',
-      mode: 'simple',
-      serverName: '',
-      shareName: 'share',
-      smbUser: '',
-      smbPass: '',
-      smbPassConfirm: '',
-      useSameRootPass: true,
-      rootPass: '',
-      rootPassConfirm: '',
-      clearExistingData: false,
-      snapshotPolicy: DEFAULT_SNAPSHOT_POLICY,
-      steps: [],
-      ...partial,
-    });
+    servers.value.push(createBulkServer(partial));
   }
 
   function removeServer(index: number) {
@@ -278,24 +287,8 @@ export function useBulkSetup() {
   function validateFields(): boolean {
     let allValid = true;
     for (const srv of servers.value) {
-      const errors = validateServerEntry({
-        host: srv.host,
-        password: srv.password,
-        serverName: srv.serverName,
-        smbUser: srv.smbUser,
-        smbPass: srv.smbPass,
-        smbPassConfirm: srv.smbPassConfirm,
-        shareName: srv.shareName,
-        useSameRootPass: srv.useSameRootPass,
-        rootPass: srv.rootPass,
-        rootPassConfirm: srv.rootPassConfirm,
-        mode: srv.mode,
-        customConfig: srv.customConfig,
-        authMethod: srv.authMethod,
-        sshKeyPath: srv.sshKeyPath,
-      });
-      srv.fieldErrors = errors;
-      if (!isEntryValid(errors)) allValid = false;
+      checkedServers.add(srv);
+      if (!isEntryValid(fieldErrorsFor(srv))) allValid = false;
     }
     return allValid;
   }
@@ -456,15 +449,8 @@ export function useBulkSetup() {
       await probeAll();
     }
 
-    const ready: BulkServerState[] = [];
-    const reasons: string[] = [];
-    for (const srv of servers.value) {
-      const reason = blockingReason(srv);
-      if (reason) reasons.push(`${serverLabel(srv)}: ${reason}`);
-      else ready.push(srv);
-    }
-
-    return { ok: ready.length > 0, reasons, readyIds: ready.map(s => s.id) };
+    const readyIds = readyServers.value.map(s => s.id);
+    return { ok: readyIds.length > 0, reasons: blockReasons.value, readyIds };
   }
 
   /**
@@ -625,6 +611,7 @@ export function useBulkSetup() {
   const isComplete = computed(() => !isRunning.value && servers.value.length > 0 && servers.value.every(s => s.result));
   const readyServers = computed(() => servers.value.filter(s => !blockingReason(s)));
   const notReadyServers = computed(() => servers.value.filter(s => !!blockingReason(s)));
+  const blockReasons = computed(() => notReadyServers.value.map(s => `${serverLabel(s)}: ${blockingReason(s)}`));
 
   return {
     servers,
@@ -636,6 +623,7 @@ export function useBulkSetup() {
     failedServers,
     readyServers,
     notReadyServers,
+    blockReasons,
     blockingReason,
     addServer,
     removeServer,

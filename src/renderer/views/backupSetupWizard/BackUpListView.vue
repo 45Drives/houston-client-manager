@@ -175,13 +175,13 @@
     </div>
 
     <!-- Edit Backup Task Modal -->
-    <Modal :show="showEditModal" @clickOutside="" data-tour="edit-modal">
+    <Modal :show="showEditModal" @clickOutside="" @afterEnter="triggerEditTour">
       <div class="w-full max-w-2xl mx-auto bg-default border-2 border-default rounded-lg p-6 shadow-xl">
         <h2 class="text-xl font-semibold mb-4">Edit Backup Task</h2>
 
         <div v-if="editTask" class="space-y-4">
           <!-- Name -->
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3" data-tour="edit-backup-name">
             <label class="w-[140px] font-semibold text-sm shrink-0">Backup Name</label>
             <input v-model="editTask.name" type="text"
               class="input-textlike flex-1 rounded-lg px-3 py-2 border border-default"
@@ -189,7 +189,7 @@
           </div>
 
           <!-- Source folder -->
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3" data-tour="edit-backup-source">
             <label class="w-[140px] font-semibold text-sm shrink-0">Source Folder</label>
             <input :value="editTask.source" disabled
               class="bg-well flex-1 rounded-lg px-3 py-2 border border-default text-muted" />
@@ -199,46 +199,48 @@
             </button>
           </div>
 
-          <!-- Schedule mode toggle -->
-          <div class="flex items-center gap-3">
-            <label class="w-[140px] font-semibold text-sm shrink-0">Schedule Type</label>
-            <div class="inline-flex rounded-lg border border-default overflow-hidden">
-              <button class="px-4 py-2 text-sm font-medium transition-colors"
-                :class="editScheduleMode === 'interval' ? 'bg-primary text-primary-foreground' : 'bg-well hover:bg-accent text-default'"
-                @click="editScheduleMode = 'interval'">Simple</button>
-              <button class="px-4 py-2 text-sm font-medium border-l border-default transition-colors"
-                :class="editScheduleMode === 'custom' ? 'bg-primary text-primary-foreground' : 'bg-well hover:bg-accent text-default'"
-                @click="editScheduleMode = 'custom'">Custom</button>
+          <div class="space-y-4" data-tour="edit-backup-schedule">
+            <!-- Schedule mode toggle -->
+            <div class="flex items-center gap-3">
+              <label class="w-[140px] font-semibold text-sm shrink-0">Schedule Type</label>
+              <div class="inline-flex rounded-lg border border-default overflow-hidden">
+                <button class="px-4 py-2 text-sm font-medium transition-colors"
+                  :class="editScheduleMode === 'interval' ? 'bg-primary text-primary-foreground' : 'bg-well hover:bg-accent text-default'"
+                  @click="editScheduleMode = 'interval'">Simple</button>
+                <button class="px-4 py-2 text-sm font-medium border-l border-default transition-colors"
+                  :class="editScheduleMode === 'custom' ? 'bg-primary text-primary-foreground' : 'bg-well hover:bg-accent text-default'"
+                  @click="editScheduleMode = 'custom'">Custom</button>
+              </div>
             </div>
-          </div>
 
-          <!-- Simple interval -->
-          <div v-if="editScheduleMode === 'interval'" class="flex items-center gap-3">
-            <label class="w-[140px] font-semibold text-sm shrink-0">
-              Backup Interval
-              <span v-if="editFrequency !== 'hour'" class="font-normal text-muted text-xs block">Starts at 12:00 AM</span>
-            </label>
-            <select v-model="editFrequency"
-              class="bg-default h-[2.5rem] text-default rounded-lg px-4 flex-1 border border-default">
-              <option value="hour">Hourly</option>
-              <option value="day">Daily</option>
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
-            </select>
-          </div>
+            <!-- Simple interval -->
+            <div v-if="editScheduleMode === 'interval'" class="flex items-center gap-3">
+              <label class="w-[140px] font-semibold text-sm shrink-0">
+                Backup Interval
+                <span v-if="editFrequency !== 'hour'" class="font-normal text-muted text-xs block">Starts at 12:00 AM</span>
+              </label>
+              <select v-model="editFrequency"
+                class="bg-default h-[2.5rem] text-default rounded-lg px-4 flex-1 border border-default">
+                <option value="hour">Hourly</option>
+                <option value="day">Daily</option>
+                <option value="week">Weekly</option>
+                <option value="month">Monthly</option>
+              </select>
+            </div>
 
-          <!-- Custom schedule -->
-          <div v-if="editScheduleMode === 'custom'" class="flex items-center gap-3">
-            <label class="w-[140px] font-semibold text-sm shrink-0">Custom Schedule</label>
-            <button class="btn btn-sm btn-outline-shadow h-fit flex items-center gap-1.5"
-              @click="openEditCalendar">
-              <CalendarIcon class="w-4 h-4" />
-              Set Schedule
-            </button>
-            <span v-if="editTask.schedule" class="text-sm text-muted">
-              {{ formatFrequency(editTask.schedule.repeatFrequency) }} starting
-              {{ new Date(editTask.schedule.startDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }}
-            </span>
+            <!-- Custom schedule -->
+            <div v-if="editScheduleMode === 'custom'" class="flex items-center gap-3">
+              <label class="w-[140px] font-semibold text-sm shrink-0">Custom Schedule</label>
+              <button class="btn btn-sm btn-outline-shadow h-fit flex items-center gap-1.5"
+                @click="openEditCalendar">
+                <CalendarIcon class="w-4 h-4" />
+                Set Schedule
+              </button>
+              <span v-if="editTask.schedule" class="text-sm text-muted">
+                {{ formatFrequency(editTask.schedule.repeatFrequency) }} starting
+                {{ new Date(editTask.schedule.startDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }}
+              </span>
+            </div>
           </div>
 
           <div v-if="isWindows" class="border-t border-default pt-4">
@@ -257,7 +259,7 @@
           </div>
 
           <!-- Credentials -->
-          <div class="border-t border-default pt-4 mt-4">
+          <div class="border-t border-default pt-4 mt-4" data-tour="edit-backup-samba">
             <p class="text-sm text-muted mb-3">
               Samba credentials for the backup share (the user credentials created during Setup). Leave both blank to keep the saved ones.
             </p>
@@ -289,7 +291,7 @@
             <XMarkIcon class="w-4 h-4" />
             Cancel
           </button>
-          <button class="btn btn-sm btn-primary btn-with-icon w-fit" :disabled="!canSaveEdit" @click="saveEdit">
+          <button class="btn btn-sm btn-primary btn-with-icon w-fit" data-tour="edit-backup-save" :disabled="!canSaveEdit" @click="saveEdit">
             <CheckIcon class="w-4 h-4" />
             Save Changes
           </button>
@@ -355,16 +357,30 @@ const { requestTour, activeTour } = useTourManager();
 
 const editTourSteps: TourStep[] = [
   {
-    target: '[data-tour="edit-modal"]',
-    message: 'Change the backup name, source folder, schedule, or server login. Leave both Samba fields blank to keep the saved login. Windows may require your PC password for schedule changes.',
+    target: '[data-tour="edit-backup-name"]',
+    message: 'Give this backup a name you’ll recognize in the task list.',
+  },
+  {
+    target: '[data-tour="edit-backup-source"]',
+    message: 'Choose Browse to change which folder on this computer gets backed up.',
+  },
+  {
+    target: '[data-tour="edit-backup-schedule"]',
+    message: 'Choose Simple for a regular interval or Custom to set a start time. Windows may ask for your sign-in password if you change the schedule.',
+  },
+  {
+    target: '[data-tour="edit-backup-samba"]',
+    message: 'Leave both Samba fields blank to keep the saved login, or enter a new username and password for the backup share.',
+  },
+  {
+    target: '[data-tour="edit-backup-save"]',
+    message: 'Finish closes the tour. After editing the task, select Save Changes to apply your edits.',
   },
 ];
 
 function triggerEditTour() {
   if (!onboarding.value.editTaskTourDone) {
-    setTimeout(() => {
-      requestTour('edit-task', editTourSteps, () => markDone('editTaskTourDone'));
-    }, 400);
+    requestTour('edit-task', editTourSteps, () => markDone('editTaskTourDone'));
   }
 }
 
@@ -646,8 +662,6 @@ async function editSelectedSchedules() {
   editPassword.value = '';
   showEditPassword.value = false;
   showEditModal.value = true;
-
-  triggerEditTour();
 }
 
 async function changeEditSource() {

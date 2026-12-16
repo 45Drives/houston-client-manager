@@ -403,10 +403,10 @@ This means you can close the Backup Manager and still keep an eye on a long tran
 
 ### Settings
 
-The Settings modal is organised into five panels, grouped under **Servers**, **Client**, **Network**, **Updates** and **System**:
+The Settings modal has five panels grouped under **Servers**, **Client**, **Network** and **System**:
 
 ![Settings modal](images/settings-modal.png)
-<!-- SCREENSHOT: The Settings modal open on the Servers > Saved section, with the left-hand nav showing all five groups (Servers, Client, Network, Updates, System) and their items. -->
+<!-- SCREENSHOT: Servers > Saved with all four groups visible. System contains Updates and Advanced. -->
 
 **Servers → Saved**
 
@@ -423,7 +423,7 @@ Your saved servers. For each one you can:
 | **Server display format** | How servers appear in dropdowns and lists — *Hostname (IP)*, *Hostname only*, or *IP only* |
 | **Show notification toasts** | Display in-app notifications for backup events |
 | **Guided tours** | Show step-by-step guided tours for new features and views |
-| **Reset guided tours** | Re-show all onboarding walkthroughs and welcome screens |
+| **Reset guided tours** | Available after you finish or skip any tour or dismiss a welcome screen. Resets all walkthroughs and welcome screens. With guided tours enabled, the Bulk Server Setup tour restarts when you close Settings if the server list is empty. |
 
 ![Settings — client display](images/settings-client-display.png)
 <!-- SCREENSHOT: The Client > Display panel showing all four rows: the Server display format dropdown, the notification toasts and guided tours toggles, and the Reset guided tours button. -->
@@ -463,7 +463,7 @@ While a download runs, a progress bar and *"N% complete"* appear here. Release n
 To check **Houston Broadcaster**, select a saved server and click **Check for Server Updates**. This uses the saved administrator username and password. It shows the installed version and any newer version available without installing packages. Backup-only connections and SSH keys alone cannot run this check.
 
 ![Settings — System > Updates](images/settings-updates.png)
-<!-- SCREENSHOT: The System > Updates panel showing the Current version row with its status line, the release-notes box for an available version, and the Check for Updates / Download Update / Show Details buttons. A second capture mid-download with the progress bar and "N% complete" would also be useful. -->
+<!-- SCREENSHOT: System > Updates with the app version and the Houston Broadcaster version check result for a saved server. -->
 
 **System → Advanced**
 
@@ -892,6 +892,8 @@ If you are deploying several servers at once, use **Setup Multiple Servers** fro
 
 *"Bulk Server Setup — Configure and deploy multiple servers at once."*
 
+The first-run tour starts at **Add Server** and uses temporary examples. **Finish** or **Skip tour** removes the examples. Click **Add Server** to start your own batch. Once you enter the server address, SSH username and password or key, **Connect & Probe Disks** highlights the next step. Use **Back to Dashboard** at the upper left to leave setup.
+
 ![Bulk Server Setup](images/bulk-setup-overview.png)
 <!-- SCREENSHOT: The Bulk Server Setup page with three server cards added, the Import Template / Export Template buttons in the header, the "+ Add Server" dashed button, and the sticky action bar at the bottom showing the done / failed / currently-running counters. -->
 
@@ -915,6 +917,8 @@ Use **+ Add Server** to add a card for each machine, and fill in whatever differ
 **Import Template** and **Export Template** let you save a bulk configuration to a JSON file and reuse it on your next deployment. **View Example Template** opens a worked example — *"Save this as a `.json` file, fill in your own values, then use Import Template."* — with **Copy JSON** and **Download Example** buttons so you have something to start from.
 
 Each server is deployed in **Simple** or **Custom** mode. Simple asks only for a hostname and a share name and lays out the ZFS pool for you; Custom exposes pool layout, datasets, users, groups, and Samba shares, the same as the single-server custom wizard.
+
+After the first deployment check, field errors update as you type. SMB passwords need at least 8 characters, including an uppercase letter, a number and a special character. Update the confirmation to match.
 
 A server that fails to probe is skipped rather than blocking the batch — the rest still deploy, and the failed ones can be fixed and retried on their own with **Retry Failed**.
 
@@ -1441,7 +1445,7 @@ While tasks are running, a progress strip appears at the bottom of the list: *"N
 
 ### Editing, Disabling, and Deleting Tasks
 
-**Edit** opens the same form pre-filled with the task's current settings. The heading reads **Edit Backup Task** and the save button reads **Save Changes**, which stays disabled until you actually change something.
+**Edit** opens **Edit Backup Task** with the task's current settings. If guided tours are enabled, the first walkthrough highlights the backup name, source folder, schedule, Samba credentials, and **Save Changes**. **Finish** closes the tour without saving. Select **Save Changes** to apply your edits.
 
 **Enabled toggle** turns a schedule on or off without deleting the task:
 
@@ -1764,10 +1768,12 @@ From that point on, every run of the task travels through the encrypted tunnel. 
 
 ### Restoring from a Local Backup
 
-On the **Local Backups** tab, select a task and click **View/Restore**. This opens the backup browser, where you can navigate the backed-up folder structure and restore individual files or entire folders back to this computer.
+On the **Local Backups** tab, select a task and click **View/Restore**. Click a folder name to expand or collapse it. Tick individual files or a whole folder, then choose **Restore Selected** to return those files to their original locations.
+
+**Delete** removes the entire server backup after confirmation, including unchecked files. It leaves the scheduled task and local files intact.
 
 ![Browsing a local backup](images/restore-local-browser.png)
-<!-- SCREENSHOT: The local backup file browser opened from View/Restore, showing the backed-up folder tree, a breadcrumb path, and several files selected ready to restore. -->
+<!-- SCREENSHOT: View/Restore with an expanded folder, several files checked, and Restore Selected and Delete visible. -->
 
 ### Restoring from a Remote Backup
 
@@ -1989,6 +1995,8 @@ No — they are two different permissions. The prompt that asks to *"access file
 | **Server Management keeps asking for the admin password** | That is expected for destructive changes. Confirm once and it stays unlocked for five minutes — the amber **Admin unlocked** badge in the header shows how long is left. |
 | **A server shows "Backup only" and its storage is blank** | It was added with **Connect for Backup Only**, so no admin credential is stored here. Backups still run. Open Server Management and click **Add Admin Credentials** to manage it. |
 | **Local backup fails with invalid credentials** | Re-check the Samba username and password. These are the User Name and Password you created during Super Simple Setup, not your computer's login. |
+| **Backup source does not exist** | The backup failed because the source folder was moved, renamed or deleted. Restore the folder or edit the task to select the correct source, then run it again. |
+| **rsync exit 23** | The transfer was incomplete. Check the task log for missing paths or permission errors, correct them and rerun the backup. |
 | **Local backups never run on macOS** | Local Backups run from a background service, not cron. Open **System Settings → Privacy & Security → Full Disk Access** and check that **StorageWizardBackup** is present *and its toggle is on* — it lists itself with the toggle off, and macOS never prompts you to turn it on. If it is missing, open the backup's Summary screen and click **Open Full Disk Access settings**, then add `/Library/Application Support/45Drives/Houston/bin/StorageWizardBackup`. If you installed from the `.dmg`, also confirm you entered your administrator password when the first backup asked for it. |
 | **Local backups never run on Linux** | Linux schedules Local Backups with cron, and the first one needs your admin password to set up the server connection. Re-run the wizard and supply it when prompted. |
 | **Remote backup task fails** | Select the task and click **Logs**. Check that the destination path exists and that the remote user has write permission. |

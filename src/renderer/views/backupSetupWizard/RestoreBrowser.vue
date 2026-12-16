@@ -420,11 +420,11 @@ const { requestTour } = useTourManager();
 const restoreTourSteps: TourStep[] = [
     {
         target: '[data-tour="restore-source-picker"]',
-        message: 'Choose the backup source type here.\n\nServer-to-Server shows backups synced between servers.\nCloud Storage shows backups from rclone remotes (S3, B2, etc.).',
+        message: 'Choose the backup source type here.\n\nServer Backups shows backups synced between servers.\nCloud Backups shows backups from your cloud accounts (S3, B2, etc.).',
     },
     {
         target: '[data-tour="restore-controls"]',
-        message: 'Configure where to restore files.\n\nYou can restore to the server itself or download to your local machine. Browse folders, select files, and hit Restore.',
+        message: 'Configure where to restore files.\n\nRestore to the server (mounted ZFS storage by default) or download to this computer. Browse folders, select files, and hit Restore.',
     },
 ];
 

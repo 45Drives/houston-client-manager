@@ -107,7 +107,7 @@
                         </SettingRow>
 
                         <SettingRow label="Reset guided tours" description="Re-show all onboarding walkthroughs and welcome screens.">
-                            <button class="btn btn-sm btn-outline-shadow h-fit" :disabled="allOnboardingDone === false" @click="handleResetOnboarding">
+                            <button class="btn btn-sm btn-outline-shadow h-fit" :disabled="!hasOnboardingProgress" @click="handleResetOnboarding">
                                 Reset
                             </button>
                         </SettingRow>
@@ -389,7 +389,7 @@ const settingsTourSteps: TourStep[] = [
     },
     {
         target: '[data-tour="settings-content"]',
-        message: 'Updates shows the version you are on and lets you drive the updater yourself instead of waiting for the automatic check.\n\nCheck for Updates looks for a newer release, Download Update fetches it, and the install button restarts the app into the new version. Show Details reopens the release notes for a pending update.',
+        message: 'Check for Updates looks for a new version of Storage Wizard.\n\nCheck for Server Updates checks Houston Broadcaster on a saved server without installing anything.',
         onEnter: () => { activeSection.value = 'updates'; },
     },
     {
@@ -409,9 +409,7 @@ watch(() => props.open, (isOpen) => {
     }, 350);
 });
 
-const allOnboardingDone = computed(() =>
-    onboarding.value.backupManagerSeen || onboarding.value.backupManagerTourDone
-);
+const hasOnboardingProgress = computed(() => Object.values(onboarding.value).some(Boolean));
 
 async function handleResetOnboarding() {
     await resetOnboarding();

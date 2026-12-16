@@ -440,7 +440,7 @@ const snapTourSteps: TourStep[] = [
     },
     {
         target: '[data-tour="snapshot-file-browser"]',
-        message: 'Browse the file contents of a snapshot here.\n\nSelect files and enter a destination path to restore them to a specific location on the server.',
+        message: 'Browse the file contents of a snapshot here.\n\nSelect files and choose a mounted ZFS destination to restore them to a specific location on the server.',
     },
     {
         target: '[data-tour="new-snapshot"]',
