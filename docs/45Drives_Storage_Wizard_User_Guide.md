@@ -1225,6 +1225,8 @@ Select one or more tasks to enable the action buttons:
 
 On Windows, changing only the name, source folder, or Samba login leaves the scheduled trigger and its saved Windows sign-in untouched. Changing the schedule enables **Windows Password**. Password-backed tasks need your PC sign-in password again, not your PIN or Samba password. If the field is optional, leave it blank unless Windows rejects the update. Storage Wizard does not save your Windows password.
 
+![Editing a Windows backup schedule with the Windows Password field enabled](images/local-backup-edit-windows-schedule-474cc996bd.png)
+
 After a schedule edit, **Frequency** and **Next Run** update when the app reads the saved task back from the system. If you see an error, click **Refresh** to check the registered schedule before relying on the next run.
 
 A running task also gets its own stop button in its row — hover it for *"Stop this run"*. Either way you are asked to confirm: *"Stopping now keeps whatever has already been copied; the next run picks up where this one left off."* A stopped task is reported as **Cancelled**, not **Failed**, so it does not count against your failure total.
@@ -1818,14 +1820,13 @@ The right panel is **Restore Destination**:
 | **Restore to Server** | Defaults to mounted ZFS data storage. Choose a discovered **Server destination path** or enter an absolute path within a mounted ZFS dataset. Tick **Restore to original path** to use the location they came from. To use a non-ZFS location, explicitly tick **Allow a custom path outside ZFS storage** and heed the boot-drive warning. Optionally tick **Create folder if it doesn't exist** and **Create as ZFS dataset** (which asks for a **Parent dataset**, for example `tank/data`). |
 | **Download to this Computer** | Saves the files locally. Click **Browse** to choose a **Download to** folder. |
 
-![Restore Destination panel](images/restore-destination-panel-11ee2b2889.png)
+![Restore Destination with a server path, custom path option and ZFS dataset controls](images/restore-destination-panel-b75bf4fcf7.png)
 
 Server-side restores (cloud, server-to-server, and snapshot) and folder creation require mounted, writable ZFS data storage by default. Symlinks are resolved before checking the actual filesystem; a configured but unmounted dataset directory is not sufficient. The **Allow a custom path outside ZFS storage** option permits an explicitly selected final destination on another filesystem, including original-location restores. Such a destination can fill the server's boot drive and make the server unusable; check its backing filesystem and free space first. Paths must still be absolute and writable.
 
 Automatic server-side staging and restore dataset creation remain ZFS-only regardless of the custom-path option. Staging never falls back to `/tmp` or the OS disk. If storage discovery or validation fails, mount the ZFS dataset, check permissions, and retry, or deliberately enable the custom-path option for a final destination only. Existing restore data is not moved or deleted by these checks.
 
 Downloads to this computer may use any local folder; only their server-side staging (including a Windows SMB share's staging directory) must be on ZFS.
-<!-- SCREENSHOT: The Restore Destination panel with "Restore to Server" selected, the "Restore to original path" checkbox unticked so the Server destination path field is visible, and the "Create folder if it doesn't exist" and "Create as ZFS dataset" options shown with the Parent dataset field. -->
 
 Start the restore. Progress is shown as *"Restoring…"* and then *"Restore Complete"*. A **Cancel** button is available while it runs; a cancelled restore is reported as cancelled rather than complete, and any failure is reported with the error.
 
