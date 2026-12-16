@@ -121,8 +121,7 @@
                         <div v-for="(file, index) in sortedFiles" :key="index"
                             class="flex items-center gap-3 px-3 py-1.5 border-b border-neutral-100 dark:border-neutral-700/50 cursor-pointer transition-colors border-l-2"
                             :class="file.selected ? 'bg-slate-600/5 dark:bg-slate-400/5 border-l-slate-600 dark:border-l-slate-400' : 'border-l-transparent hover:bg-neutral-50 dark:hover:bg-neutral-700/30'"
-                            @click="onFileClick(file)"
-                            @dblclick="onFileDblClick(file)">
+                            @click="onFileClick(file)">
                             <!-- Checkbox (files only) -->
                             <input v-if="!isDir(file)" type="checkbox" :checked="file.selected"
                                 class="shrink-0" @click.stop="restore.toggleFileSelection(file)" />
@@ -149,218 +148,218 @@
                 </div>
 
                 <!-- RIGHT: Restore controls -->
-                <div class="w-2/5 flex flex-col min-h-0 gap-4" data-tour="restore-controls">
-                    <!-- Destination card -->
-                    <div class="bg-accent rounded-lg border border-default overflow-hidden shrink-0">
-                        <div class="px-3 py-2 border-b border-default flex items-center justify-between gap-2">
-                            <span class="text-sm font-medium text-default">Restore Destination</span>
-                            <span v-if="restoreLocked" class="text-xs text-muted">Locked while restoring</span>
-                        </div>
-                        <div class="px-3 py-2" :class="restoreLocked ? 'opacity-60' : ''">
+                <div class="w-2/5 flex flex-col min-h-0 min-w-0 gap-2" data-tour="restore-controls">
+                    <div class="flex flex-col min-h-0 gap-3 overflow-y-auto">
+                        <!-- Destination card -->
+                        <div class="bg-accent rounded-lg border border-default overflow-hidden shrink-0">
+                            <div class="px-3 py-2 border-b border-default flex items-center justify-between gap-2">
+                                <span class="text-sm font-medium text-default">Restore Destination</span>
+                                <span v-if="restoreLocked" class="text-xs text-muted">Locked while restoring</span>
+                            </div>
+                            <div class="px-3 py-2" :class="restoreLocked ? 'opacity-60' : ''">
 
-                        <div class="space-y-2">
-                            <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
-                                <input type="radio" v-model="restoreTarget" value="server" :disabled="restoreLocked" />
-                                <span class="text-sm">Restore to Server</span>
-                            </label>
-                            <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
-                                <input type="radio" v-model="restoreTarget" value="client" :disabled="restoreLocked" />
-                                <span class="text-sm">Download to this Computer</span>
-                            </label>
-                        </div>
+                            <div class="space-y-2">
+                                <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
+                                    <input type="radio" v-model="restoreTarget" value="server" :disabled="restoreLocked" />
+                                    <span class="text-sm">Restore to Server</span>
+                                </label>
+                                <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
+                                    <input type="radio" v-model="restoreTarget" value="client" :disabled="restoreLocked" />
+                                    <span class="text-sm">Download to this Computer</span>
+                                </label>
+                            </div>
 
-                        <!-- Server destination path with autocomplete -->
-                        <div v-if="restoreTarget === 'server'" class="mt-3">
-                            <label class="flex items-center gap-2 mb-2">
-                                <input type="checkbox" v-model="allowNonZfs" :disabled="restoreLocked" />
-                                <span class="text-xs text-muted">Allow a custom path outside ZFS storage</span>
-                            </label>
-                            <p v-if="allowNonZfs" class="mb-2 text-xs text-amber-600 dark:text-amber-400">
-                                Warning: a custom destination may fill the server's boot drive and make it unusable.
-                                Check the destination's filesystem and free space before restoring.
-                            </p>
-                            <label v-if="restore.originalLocalPath.value" class="flex items-center gap-2 mb-2"
-                                :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
-                                <input type="checkbox" v-model="restoreToOriginalPath" :disabled="restoreLocked" />
-                                <span class="text-xs text-muted">Restore to original path</span>
-                            </label>
-
-                            <template v-if="restoreToOriginalPath && restore.originalLocalPath.value">
-                                <div class="text-xs text-muted bg-accent/50 rounded p-2 border border-default">
-                                    Files will be restored to their original location:
-                                    <strong class="text-default block mt-1">{{ restore.originalLocalPath.value }}</strong>
-                                    <span class="text-danger mt-1 block">⚠ Existing files at this path will be overwritten.</span>
-                                </div>
-                            </template>
-
-                            <template v-else>
-                                <label class="text-xs text-muted mb-1 block">Server destination path</label>
-                                <input v-model="destPath" type="text" placeholder="Choose a mounted ZFS destination"
-                                    list="dest-path-suggestions"
-                                    :disabled="restoreLocked"
-                                    class="input-textlike w-full border border-default rounded px-2 py-1 text-sm"
-                                    @input="onDestPathInput" />
-                                <datalist id="dest-path-suggestions">
-                                    <option v-for="s in restore.destSuggestions.value" :key="s" :value="s" />
-                                </datalist>
-                                <p class="mt-1 text-xs text-muted">
-                                    Mounted ZFS destinations are suggested by default. Other paths require the custom-path option.
+                            <!-- Server destination path with autocomplete -->
+                            <div v-if="restoreTarget === 'server'" class="mt-3">
+                                <label class="flex items-center gap-2 mb-2">
+                                    <input type="checkbox" v-model="allowNonZfs" :disabled="restoreLocked" />
+                                    <span class="text-xs text-muted">Allow a custom path outside ZFS storage</span>
+                                </label>
+                                <p v-if="allowNonZfs" class="mb-2 text-xs text-amber-600 dark:text-amber-400">
+                                    Warning: a custom destination may fill the server's boot drive and make it unusable.
+                                    Check the destination's filesystem and free space before restoring.
                                 </p>
+                                <label v-if="restore.originalLocalPath.value" class="flex items-center gap-2 mb-2"
+                                    :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
+                                    <input type="checkbox" v-model="restoreToOriginalPath" :disabled="restoreLocked" />
+                                    <span class="text-xs text-muted">Restore to original path</span>
+                                </label>
 
-                                <!-- Create options -->
-                                <div class="mt-2 space-y-1.5">
-                                    <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
-                                        <input type="checkbox" v-model="createDirOnRestore" :disabled="restoreLocked" />
-                                        <span class="text-xs text-muted">Create folder if it doesn't exist</span>
-                                    </label>
-                                    <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
-                                        <input type="checkbox" v-model="createZfsDataset" :disabled="restoreLocked" />
-                                        <span class="text-xs text-muted">Create as ZFS dataset</span>
-                                    </label>
-                                    <div v-if="createZfsDataset" class="ml-5 space-y-1">
-                                        <label class="text-xs text-muted block">Parent dataset (e.g. tank/data)</label>
-                                        <input v-model="zfsParentDataset" type="text" placeholder="tank/data"
-                                            :disabled="restoreLocked"
-                                            class="input-textlike w-full border border-default rounded px-2 py-1 text-xs" />
+                                <template v-if="restoreToOriginalPath && restore.originalLocalPath.value">
+                                    <div class="text-xs text-muted bg-accent/50 rounded p-2 border border-default">
+                                        Files will be restored to their original location:
+                                        <strong class="text-default block mt-1">{{ restore.originalLocalPath.value }}</strong>
+                                        <span class="text-danger mt-1 block">⚠ Existing files at this path will be overwritten.</span>
                                     </div>
+                                </template>
+
+                                <template v-else>
+                                    <label class="text-xs text-muted mb-1 block">Server destination path</label>
+                                    <input v-model="destPath" type="text" placeholder="Choose a mounted ZFS destination"
+                                        list="dest-path-suggestions"
+                                        :disabled="restoreLocked"
+                                        class="input-textlike w-full border border-default rounded px-2 py-1 text-sm"
+                                        @input="onDestPathInput" />
+                                    <datalist id="dest-path-suggestions">
+                                        <option v-for="s in restore.destSuggestions.value" :key="s" :value="s" />
+                                    </datalist>
+                                    <p class="mt-1 text-xs text-muted">
+                                        Mounted ZFS destinations are suggested by default. Other paths require the custom-path option.
+                                    </p>
+
+                                    <!-- Create options -->
+                                    <div class="mt-2 space-y-1.5">
+                                        <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
+                                            <input type="checkbox" v-model="createDirOnRestore" :disabled="restoreLocked" />
+                                            <span class="text-xs text-muted">Create folder if it doesn't exist</span>
+                                        </label>
+                                        <label class="flex items-center gap-2" :class="restoreLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
+                                            <input type="checkbox" v-model="createZfsDataset" :disabled="restoreLocked" />
+                                            <span class="text-xs text-muted">Create as ZFS dataset</span>
+                                        </label>
+                                        <div v-if="createZfsDataset" class="ml-5 space-y-1">
+                                            <label class="text-xs text-muted block">Parent dataset (e.g. tank/data)</label>
+                                            <input v-model="zfsParentDataset" type="text" placeholder="tank/data"
+                                                :disabled="restoreLocked"
+                                                class="input-textlike w-full border border-default rounded px-2 py-1 text-xs" />
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Client destination -->
+                            <div v-if="restore.destinationError.value" class="mt-2 text-xs text-danger">
+                                {{ restore.destinationError.value }}
+                                <button class="underline ml-1" :disabled="restoreLocked"
+                                    @click="restore.loadRestoreDestinations()">Retry storage discovery</button>
+                            </div>
+                            <div v-if="restoreTarget === 'client'" class="mt-3 space-y-2">
+                                <label class="text-xs text-muted mb-1 block">Download to</label>
+                                <div class="flex items-center gap-2">
+                                    <input :value="destPath" type="text" readonly
+                                        class="input-textlike flex-1 border border-default rounded px-2 py-1 text-sm bg-default"
+                                        placeholder="Choose folder…" />
+                                    <button class="btn btn-sm btn-outline-shadow h-fit" :disabled="restoreLocked"
+                                        @click="pickLocalFolder">Browse</button>
                                 </div>
-                            </template>
+                                <div class="text-xs text-muted">
+                                    Files are staged on mounted ZFS storage, then downloaded to your machine.
+                                </div>
+                            </div>
+                            </div>
                         </div>
 
-                        <!-- Client destination -->
-                        <div v-if="restore.destinationError.value" class="mt-2 text-xs text-danger">
-                            {{ restore.destinationError.value }}
-                            <button class="underline ml-1" :disabled="restoreLocked"
-                                @click="restore.loadRestoreDestinations()">Retry storage discovery</button>
-                        </div>
-                        <div v-if="restoreTarget === 'client'" class="mt-3 space-y-2">
-                            <label class="text-xs text-muted mb-1 block">Download to</label>
-                            <div class="flex items-center gap-2">
-                                <input :value="destPath" type="text" readonly
-                                    class="input-textlike flex-1 border border-default rounded px-2 py-1 text-sm bg-default"
-                                    placeholder="Choose folder…" />
-                                <button class="btn btn-sm btn-outline-shadow h-fit" :disabled="restoreLocked"
-                                    @click="pickLocalFolder">Browse</button>
+                        <!-- Progress card (during restore) -->
+                        <div v-if="restore.restoring.value || restore.progress.phase === 'complete' || restore.progress.phase === 'cancelled'"
+                            class="p-3 rounded-lg border border-default bg-accent shrink-0">
+                            <h3 class="text-sm font-medium mb-1">
+                                {{ restore.progress.phase === 'complete' ? 'Restore Complete'
+                                    : restore.progress.phase === 'cancelled' ? 'Restore Cancelled'
+                                    : cancelRequested ? 'Cancelling…' : restoreHeading }}
+                            </h3>
+                            <div class="text-xs text-muted truncate mb-2" :title="restoreDestLabel">
+                                {{ restoreDestLabel }}
                             </div>
-                            <div class="text-xs text-muted">
-                                Files are staged on mounted ZFS storage, then downloaded to your machine.
+
+                            <div v-if="restore.progress.phase !== 'complete' && restore.progress.phase !== 'cancelled' && restore.progress.phase !== 'error'">
+                                <!-- Progress bar -->
+                                <div class="w-full bg-accent rounded-full h-2 mb-2">
+                                    <div class="bg-primary h-2 rounded-full transition-all"
+                                        :style="{ width: progressPercent + '%' }"></div>
+                                </div>
+                                <div class="text-xs text-muted">
+                                    {{ restore.progress.message || restore.progress.phase }}
+                                </div>
+                                <button class="btn btn-sm btn-secondary h-fit text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 mt-2 disabled:opacity-50"
+                                    :disabled="cancelRequested" @click="onCancelRestore">
+                                    {{ cancelRequested ? 'Cancelling…' : 'Cancel' }}
+                                </button>
+                            </div>
+
+                            <div v-else-if="restore.progress.phase === 'complete'" class="text-sm text-success">
+                                ✓ {{ restore.progress.message || 'Files restored successfully.' }}
+                            </div>
+
+                            <div v-else-if="restore.progress.phase === 'cancelled'" class="text-sm text-amber-600 dark:text-amber-400">
+                                ⊘ {{ restore.progress.message || 'Restore cancelled.' }}
+                                <p class="text-xs text-muted mt-1">
+                                    Files copied before you stopped it are still at the destination.
+                                </p>
+                            </div>
+
+                            <div v-else-if="restore.progress.phase === 'error'" class="text-sm text-danger">
+                                ✗ {{ restore.progress.error || 'Restore failed.' }}
                             </div>
                         </div>
+
+                        <!-- Restore summary -->
+                        <div v-if="(destPath.trim() || restoreToOriginalPath) && (restore.files.value.length > 0 || restore.currentPath.value.length > 0)"
+                            class="bg-accent rounded-lg border border-default p-3 text-xs space-y-1 shrink-0">
+                            <div class="flex gap-2">
+                                <span class="text-muted shrink-0">From:</span>
+                                <span class="text-default truncate" :title="restoreSourceLabel">{{ restoreSourceLabel }}</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <span class="text-muted shrink-0">To:</span>
+                                <span class="text-default truncate"
+                                    :title="restoreToOriginalPath && restore.originalLocalPath.value ? restore.originalLocalPath.value : destPath">{{ restoreToOriginalPath && restore.originalLocalPath.value ? restore.originalLocalPath.value : destPath }}</span>
+                            </div>
+                            <div v-if="restore.selectedFiles.value.length > 0 && restore.selectedFiles.value.length < restore.files.value.length"
+                                class="flex gap-2">
+                                <span class="text-muted shrink-0">Files:</span>
+                                <span class="text-default">{{ restore.selectedFiles.value.length }} of {{ restore.files.value.length }}</span>
+                            </div>
+                            <div v-else class="flex gap-2">
+                                <span class="text-muted shrink-0">Files:</span>
+                                <span class="text-default">All ({{ restore.files.value.length }})</span>
+                            </div>
                         </div>
+
+                        <!-- Info card: selection summary or single-file details -->
+                        <div v-if="restore.selectedFiles.value.length > 1"
+                            class="bg-accent rounded-lg border border-default overflow-hidden shrink-0">
+                            <div class="px-3 py-2 border-b border-default">
+                                <span class="text-sm font-medium text-default">Selection Summary</span>
+                            </div>
+                            <div class="px-3 py-2 space-y-2 text-sm">
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-muted">Files Selected</span>
+                                    <span class="text-default font-medium">{{ restore.selectedFiles.value.length }}</span>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-muted">Total Size</span>
+                                    <span class="text-default font-medium">{{ formatSize(selectedTotalSize) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else-if="focusedFile" class="bg-accent rounded-lg border border-default overflow-hidden shrink-0">
+                            <div class="px-3 py-2 border-b border-default">
+                                <span class="text-sm font-medium text-default">File Details</span>
+                            </div>
+                            <div class="px-3 py-2 space-y-2 text-sm">
+                                <div>
+                                    <span class="text-muted text-xs">Name</span>
+                                    <p class="text-default break-all">{{ fileName(focusedFile) }}</p>
+                                </div>
+                                <div v-if="!isDir(focusedFile)">
+                                    <span class="text-muted text-xs">Size</span>
+                                    <p class="text-default">{{ formatSize(fileSize(focusedFile)) }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-muted text-xs">Modified</span>
+                                    <p class="text-default">{{ formatDate(fileModTime(focusedFile)) }}</p>
+                                </div>
+                                <div>
+                                    <span class="text-muted text-xs">Type</span>
+                                    <p class="text-default">{{ isDir(focusedFile) ? 'Folder' : fileMimeType(focusedFile) }}</p>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
-
-                    <!-- Progress card (during restore) -->
-                    <div v-if="restore.restoring.value || restore.progress.phase === 'complete' || restore.progress.phase === 'cancelled'"
-                        class="p-3 rounded-lg border border-default bg-accent shrink-0">
-                        <h3 class="text-sm font-medium mb-1">
-                            {{ restore.progress.phase === 'complete' ? 'Restore Complete'
-                                : restore.progress.phase === 'cancelled' ? 'Restore Cancelled'
-                                : cancelRequested ? 'Cancelling…' : restoreHeading }}
-                        </h3>
-                        <div class="text-xs text-muted truncate mb-2" :title="restoreDestLabel">
-                            {{ restoreDestLabel }}
-                        </div>
-
-                        <div v-if="restore.progress.phase !== 'complete' && restore.progress.phase !== 'cancelled' && restore.progress.phase !== 'error'">
-                            <!-- Progress bar -->
-                            <div class="w-full bg-accent rounded-full h-2 mb-2">
-                                <div class="bg-primary h-2 rounded-full transition-all"
-                                    :style="{ width: progressPercent + '%' }"></div>
-                            </div>
-                            <div class="text-xs text-muted">
-                                {{ restore.progress.message || restore.progress.phase }}
-                            </div>
-                            <button class="btn btn-sm btn-secondary h-fit text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 mt-2 disabled:opacity-50"
-                                :disabled="cancelRequested" @click="onCancelRestore">
-                                {{ cancelRequested ? 'Cancelling…' : 'Cancel' }}
-                            </button>
-                        </div>
-
-                        <div v-else-if="restore.progress.phase === 'complete'" class="text-sm text-success">
-                            ✓ {{ restore.progress.message || 'Files restored successfully.' }}
-                        </div>
-
-                        <div v-else-if="restore.progress.phase === 'cancelled'" class="text-sm text-amber-600 dark:text-amber-400">
-                            ⊘ {{ restore.progress.message || 'Restore cancelled.' }}
-                            <p class="text-xs text-muted mt-1">
-                                Files copied before you stopped it are still at the destination.
-                            </p>
-                        </div>
-
-                        <div v-else-if="restore.progress.phase === 'error'" class="text-sm text-danger">
-                            ✗ {{ restore.progress.error || 'Restore failed.' }}
-                        </div>
-                    </div>
-
-                    <!-- Restore summary -->
-                    <div v-if="(destPath.trim() || restoreToOriginalPath) && (restore.files.value.length > 0 || restore.currentPath.value.length > 0)"
-                        class="bg-accent rounded-lg border border-default p-3 text-xs space-y-1 shrink-0">
-                        <div class="flex gap-2">
-                            <span class="text-muted shrink-0">From:</span>
-                            <span class="text-default truncate" :title="restoreSourceLabel">{{ restoreSourceLabel }}</span>
-                        </div>
-                        <div class="flex gap-2">
-                            <span class="text-muted shrink-0">To:</span>
-                            <span class="text-default truncate"
-                                :title="restoreToOriginalPath && restore.originalLocalPath.value ? restore.originalLocalPath.value : destPath">{{ restoreToOriginalPath && restore.originalLocalPath.value ? restore.originalLocalPath.value : destPath }}</span>
-                        </div>
-                        <div v-if="restore.selectedFiles.value.length > 0 && restore.selectedFiles.value.length < restore.files.value.length"
-                            class="flex gap-2">
-                            <span class="text-muted shrink-0">Files:</span>
-                            <span class="text-default">{{ restore.selectedFiles.value.length }} of {{ restore.files.value.length }}</span>
-                        </div>
-                        <div v-else class="flex gap-2">
-                            <span class="text-muted shrink-0">Files:</span>
-                            <span class="text-default">All ({{ restore.files.value.length }})</span>
-                        </div>
-                    </div>
-
-                    <!-- Info card: selection summary or single-file details -->
-                    <div v-if="restore.selectedFiles.value.length > 1"
-                        class="bg-accent rounded-lg border border-default overflow-hidden shrink-0">
-                        <div class="px-3 py-2 border-b border-default">
-                            <span class="text-sm font-medium text-default">Selection Summary</span>
-                        </div>
-                        <div class="px-3 py-2 space-y-2 text-sm">
-                            <div class="flex justify-between gap-2">
-                                <span class="text-muted">Files Selected</span>
-                                <span class="text-default font-medium">{{ restore.selectedFiles.value.length }}</span>
-                            </div>
-                            <div class="flex justify-between gap-2">
-                                <span class="text-muted">Total Size</span>
-                                <span class="text-default font-medium">{{ formatSize(selectedTotalSize) }}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div v-else-if="focusedFile" class="bg-accent rounded-lg border border-default overflow-hidden shrink-0">
-                        <div class="px-3 py-2 border-b border-default">
-                            <span class="text-sm font-medium text-default">File Details</span>
-                        </div>
-                        <div class="px-3 py-2 space-y-2 text-sm">
-                            <div>
-                                <span class="text-muted text-xs">Name</span>
-                                <p class="text-default break-all">{{ fileName(focusedFile) }}</p>
-                            </div>
-                            <div v-if="!isDir(focusedFile)">
-                                <span class="text-muted text-xs">Size</span>
-                                <p class="text-default">{{ formatSize(fileSize(focusedFile)) }}</p>
-                            </div>
-                            <div>
-                                <span class="text-muted text-xs">Modified</span>
-                                <p class="text-default">{{ formatDate(fileModTime(focusedFile)) }}</p>
-                            </div>
-                            <div>
-                                <span class="text-muted text-xs">Type</span>
-                                <p class="text-default">{{ isDir(focusedFile) ? 'Folder' : fileMimeType(focusedFile) }}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Spacer to push actions to bottom -->
-                    <div class="flex-1 min-h-0"></div>
 
                     <!-- Restore button -->
-                    <button class="btn btn-primary w-full h-fit flex items-center justify-center gap-1.5 py-2.5"
+                    <button class="btn btn-primary w-full h-fit shrink-0 flex items-center justify-center gap-1.5 py-2.5"
                         :disabled="!canRestore" @click="onRestoreClick">
                         <ArrowDownTrayIcon class="w-4 h-4" />
                         <template v-if="restore.restoring.value">Restoring…</template>
@@ -529,16 +528,13 @@ async function onS2STaskSelected() {
 }
 
 function onFileClick(file: RemoteFileEntry | ServerFileEntry) {
-    focusedFile.value = file;
-    if (!isDir(file)) {
-        restore.toggleFileSelection(file);
-    }
-}
-
-function onFileDblClick(file: RemoteFileEntry | ServerFileEntry) {
     if (isDir(file)) {
+        focusedFile.value = null;
         restore.navigateInto(file);
+        return;
     }
+    focusedFile.value = file;
+    restore.toggleFileSelection(file);
 }
 
 function onDestPathInput() {
